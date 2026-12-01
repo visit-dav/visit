@@ -153,6 +153,74 @@ ZoneListContains(const intVector &zones, int zone)
     return std::find(zones.begin(), zones.end(), zone) != zones.end();
 }
 
+const cgsize_t missingPolyOffset = static_cast<cgsize_t>(-1);
+
+// CGNS files written with the legacy polygon layout store each element as
+// "number of entries, entries..." and do not contain ElementStartOffset.
+// Newer CGNS libraries can return that layout unchanged, so convert it to the
+// offset-based layout expected by the reader.  The conversion is safe in
+// place because every legacy element contributes one count that is removed.
+bool
+NormalizePolyElementData(cgsize_t numElements, cgsize_t *elements,
+    cgsize_t &elementDataSize, cgsize_t *offsets)
+{
+    if(numElements < 0 || elements == nullptr || offsets == nullptr)
+        return false;
+
+    if(offsets[0] != missingPolyOffset &&
+       offsets[numElements] != missingPolyOffset)
+    {
+        if(offsets[numElements] < offsets[0])
+            return false;
+
+        const cgsize_t firstOffset = offsets[0];
+        cgsize_t previousOffset = firstOffset;
+        for(cgsize_t elem = 0; elem <= numElements; ++elem)
+        {
+            if(offsets[elem] == missingPolyOffset ||
+               offsets[elem] < previousOffset)
+                return false;
+
+            previousOffset = offsets[elem];
+            offsets[elem] -= firstOffset;
+        }
+
+        cgsize_t normalizedSize = offsets[numElements];
+        if(normalizedSize > elementDataSize)
+            return false;
+
+        elementDataSize = normalizedSize;
+        return true;
+    }
+
+    const cgsize_t legacyDataSize = elementDataSize;
+    cgsize_t readIndex = 0;
+    cgsize_t writeIndex = 0;
+    offsets[0] = 0;
+
+    for(cgsize_t elem = 0; elem < numElements; ++elem)
+    {
+        if(readIndex >= legacyDataSize)
+            return false;
+
+        cgsize_t numEntries = elements[readIndex++];
+        if(numEntries < 0 || numEntries > legacyDataSize - readIndex)
+            return false;
+
+        memmove(elements + writeIndex, elements + readIndex,
+            static_cast<size_t>(numEntries) * sizeof(cgsize_t));
+        readIndex += numEntries;
+        writeIndex += numEntries;
+        offsets[elem + 1] = writeIndex;
+    }
+
+    if(readIndex != legacyDataSize)
+        return false;
+
+    elementDataSize = writeIndex;
+    return true;
+}
+
 intVector
 GetBaseZonePointersForTime(
     const std::map<int, std::vector<std::vector<std::string> > > &baseZonePointers,
@@ -3232,6 +3300,7 @@ avtCGNSFileReader::ReadNGonSections(vtkUnstructuredGrid *ugrid,
         char sectionName[33];
         int sec                   = *nGonSecItr;
         ElementType_t secElemType = ElementTypeNull;
+        cgsize_t numSectionElements = 0;
         cgsize_t numSectionZones  = 0;
         cgsize_t start            = 1;
         cgsize_t end              = 1;
@@ -3246,7 +3315,8 @@ avtCGNSFileReader::ReadNGonSections(vtkUnstructuredGrid *ugrid,
             continue;
         }
 
-        numSectionZones = (end - start + 1);
+        numSectionElements = end - start + 1;
+        numSectionZones = numSectionElements;
 
         if (cellDim == physDim)
         {
@@ -3262,7 +3332,7 @@ avtCGNSFileReader::ReadNGonSections(vtkUnstructuredGrid *ugrid,
         }
 
         cgsize_t *zonePoints  = new cgsize_t[zonePointsSize];
-        int connOffsetsSize   = numSectionZones + 1;
+        int connOffsetsSize   = numSectionElements + 1;
         cgsize_t *connOffsets = new cgsize_t[connOffsetsSize];
 
         for (int i = 0; i < zonePointsSize; ++i)
@@ -3272,7 +3342,7 @@ avtCGNSFileReader::ReadNGonSections(vtkUnstructuredGrid *ugrid,
 
         for (int i = 0; i < connOffsetsSize; ++i)
         {
-            connOffsets[i] = 0;
+            connOffsets[i] = missingPolyOffset;
         }
 
 #if CGNS_VERSION >= 4000
@@ -3288,8 +3358,19 @@ avtCGNSFileReader::ReadNGonSections(vtkUnstructuredGrid *ugrid,
         if (status != CG_OK)
         {
             delete [] zonePoints;
+            delete [] connOffsets;
             zonePoints = NULL;
             debug1 << mName << cg_get_error() << endl;
+            continue;
+        }
+
+        if (!NormalizePolyElementData(numSectionElements, zonePoints,
+                zonePointsSize, connOffsets))
+        {
+            delete [] zonePoints;
+            delete [] connOffsets;
+            debug1 << mName << "Invalid polygon connectivity in section "
+                   << sec << endl;
             continue;
         }
 
@@ -3399,11 +3480,9 @@ avtCGNSFileReader::ReadNGonAndNFaceSections(vtkUnstructuredGrid *ugrid,
         // faceStart and faceStop are inclusive, which means that
         // we need to add 1 to account for the last face.
         //
+        // Every NGON face can be referenced by an NFACE cell, including
+        // faces marked as boundary elements.
         numSectionFaces = faceStop - faceStart + 1;
-        if (cellDim == physDim)
-        {
-            numSectionFaces -= bound;
-        }
 
         //
         // elementsSize is the size of the "elements" array, i.e. the size
@@ -3487,17 +3566,22 @@ avtCGNSFileReader::ReadNGonAndNFaceSections(vtkUnstructuredGrid *ugrid,
         }
 
         numSectionFaces = faceStop - faceStart + 1;
-        if (cellDim == physDim)
-        {
-            numSectionFaces -= bound;
-        }
 
         int connOffsetsSize   = numSectionFaces + 1;
         cgsize_t *faceOffsets = new cgsize_t[connOffsetsSize];
 
         for (int i = 0; i < connOffsetsSize; ++i)
         {
-            faceOffsets[i] = 0;
+            faceOffsets[i] = missingPolyOffset;
+        }
+
+        cgsize_t sectionElementsSize = 0;
+        if (cg_ElementDataSize(GetFileHandle(), base, zone,
+                curSec, &sectionElementsSize) != CG_OK)
+        {
+            delete [] faceOffsets;
+            debug1 << mName << "Could not determine ElementDataSize\n";
+            continue;
         }
 
         cgsize_t *sectionFacePtr = totalFacePoints + sectionOffset;
@@ -3516,6 +3600,15 @@ avtCGNSFileReader::ReadNGonAndNFaceSections(vtkUnstructuredGrid *ugrid,
         {
             delete [] faceOffsets;
             debug1 << mName << cg_get_error() << endl;
+            continue;
+        }
+
+        if (!NormalizePolyElementData(numSectionFaces, sectionFacePtr,
+                sectionElementsSize, faceOffsets))
+        {
+            delete [] faceOffsets;
+            debug1 << mName << "Invalid NGON connectivity in section "
+                   << curSec << endl;
             continue;
         }
 
@@ -3545,14 +3638,6 @@ avtCGNSFileReader::ReadNGonAndNFaceSections(vtkUnstructuredGrid *ugrid,
         //
         // Lastly, update our section offset.
         //
-        cgsize_t sectionElementsSize = 0;
-        if (cg_ElementDataSize(GetFileHandle(), base, zone,
-                curSec, &sectionElementsSize) != CG_OK)
-        {
-            debug1 << mName << "Could not determine ElementDataSize\n";
-            continue;
-        }
-
         secIdx++;
         sectionOffset += sectionElementsSize;
 
@@ -3568,6 +3653,7 @@ avtCGNSFileReader::ReadNGonAndNFaceSections(vtkUnstructuredGrid *ugrid,
          nFaceSecItr != nFaceSections.end(); ++nFaceSecItr)
     {
         curSec                   = *nFaceSecItr;
+        cgsize_t numSectionElements = 0;
         cgsize_t numSectionZones = 0;
         cgsize_t offsetStart     = 1;
         cgsize_t offsetStop      = 1;
@@ -3580,7 +3666,8 @@ avtCGNSFileReader::ReadNGonAndNFaceSections(vtkUnstructuredGrid *ugrid,
             continue;
         }
 
-        numSectionZones = offsetStop - offsetStart + 1;
+        numSectionElements = offsetStop - offsetStart + 1;
+        numSectionZones = numSectionElements;
         if (cellDim == physDim)
         {
             numSectionZones -= bound;
@@ -3601,7 +3688,7 @@ avtCGNSFileReader::ReadNGonAndNFaceSections(vtkUnstructuredGrid *ugrid,
         // does not take sections into consideration.
         //
         cgsize_t *faceElements = new cgsize_t[faceElementsSize];
-        int zoneOffsetsSize    = numSectionZones + 1;
+        int zoneOffsetsSize    = numSectionElements + 1;
         cgsize_t *zoneOffsets  = new cgsize_t[zoneOffsetsSize];
 
         for (int i = 0; i < faceElementsSize; ++i)
@@ -3611,7 +3698,7 @@ avtCGNSFileReader::ReadNGonAndNFaceSections(vtkUnstructuredGrid *ugrid,
 
         for (int i = 0; i < zoneOffsetsSize; ++i)
         {
-            zoneOffsets[i] = 0;
+            zoneOffsets[i] = missingPolyOffset;
         }
 
 #if CGNS_VERSION >= 4000
@@ -3629,6 +3716,16 @@ avtCGNSFileReader::ReadNGonAndNFaceSections(vtkUnstructuredGrid *ugrid,
             delete [] faceElements;
             delete [] zoneOffsets;
             debug1 << mName << cg_get_error() << endl;
+            continue;
+        }
+
+        if (!NormalizePolyElementData(numSectionElements, faceElements,
+                faceElementsSize, zoneOffsets))
+        {
+            delete [] faceElements;
+            delete [] zoneOffsets;
+            debug1 << mName << "Invalid NFACE connectivity in section "
+                   << curSec << endl;
             continue;
         }
 
