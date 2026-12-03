@@ -30,6 +30,12 @@ message(STATUS "TIFF being added to the build")
 
 set(TIFF_ZIP_NAME "tiff-${TIFF_VERSION}.tar.gz")
 
+if(visit_tarball_dir)
+    set(TIFF_URL "${visit_tarball_dir}/${TIFF_ZIP_NAME}")
+else()
+    set(TIFF_URL "https://download.osgeo.org/libtiff/${TIFF_ZIP_NAME}")
+endif()
+
 set(TIFF_CMAKE_OPTIONS
     -DCMAKE_INSTALL_PREFIX:PATH=${visit_tiff_root}
     -Dtiff-tests:BOOL=OFF
@@ -48,7 +54,7 @@ visit_resolve_dependencies(
 
 ExternalProject_Add(TIFF
     PREFIX           TIFF
-    URL              https://download.osgeo.org/libtiff/${TIFF_ZIP_NAME}
+    URL              ${TIFF_URL}
     URL_HASH         SHA256=c7a1d9296649233979fa3eacffef3fa024d73d05d589cb622727b5b08c423464 
     INSTALL_DIR      ${visit_tiff_root}
     CMAKE_CACHE_ARGS ${TIFF_CMAKE_OPTIONS}
