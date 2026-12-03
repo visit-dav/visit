@@ -36,9 +36,15 @@ message(STATUS "OPENSSL being added to the build")
 
 set(OPENSSL_ZIP_NAME openssl-${OPENSSL_VERSION}.tar.gz)
 
+if(visit_tarball_dir)
+    set(OPENSSL_URL "${visit_tarball_dir}/${OPENSSL_ZIP_NAME}")
+else()
+    set(OPENSSL_URL "https://github.com/openssl/openssl/releases/download/openssl-${OPENSSL_VERSION}/${OPENSSL_ZIP_NAME}")
+endif()
+
 ExternalProject_Add(OPENSSL
     PREFIX           OPENSSL
-    URL              https://github.com/openssl/openssl/releases/download/openssl-${OPENSSL_VERSION}/${OPENSSL_ZIP_NAME}
+    URL              ${OPENSSL_URL}
     URL_HASH         SHA256=b28c91532a8b65a1f983b4c28b7488174e4a01008e29ce8e69bd789f28bc2a89
     INSTALL_DIR      ${visit_openssl_root}
     BUILD_IN_SOURCE   TRUE

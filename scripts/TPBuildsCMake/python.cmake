@@ -50,6 +50,7 @@ ExternalProject_Add(PYTHON
     INSTALL_COMMAND  ${CMAKE_COMMAND} --install <SOURCE_DIR>
     COMMAND          ${CMAKE_COMMAND} -DPYCMD:FILEPATH=${visit_python_executable}
                                       -DURL:STRING=${visit_tp_url}
+                                      -DTARBALL_DIR:PATH=${visit_tarball_dir}
                                       -DJPEG_DIR:PATH=${visit_jpeg_root}
                                       -DZLIB_DIR:PATH=${visit_zlib_root}
                                       -DTIFF_DIR:PATH=${visit_tiff_root}
