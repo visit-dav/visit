@@ -18,7 +18,7 @@
 #include <windows.h>
 #include <userenv.h> // for GetProfilesDirectory
 #include <direct.h>
-#include <Shlwapi.h> // PathIsRelative
+#include <shlwapi.h> // PathIsRelative
 // std::filesystem available in MSVC, it is unclear at the moment which gcc
 // (or other compiler) versions support this or std::experimental::filesystem
 // But using std::filesystem::path will make things like Dirname and basename
