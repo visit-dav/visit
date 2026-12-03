@@ -24,7 +24,7 @@
 #include <string>
 #include <vector>
 
-#ifdef WNT
+#if defined(WNT) || defined(_WIN32)
 #define file_pos_t __int64
 #define open_file fopen
 #define get_file_pos _ftelli64

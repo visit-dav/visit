@@ -21,6 +21,12 @@
 #include <EntreeSortie.h>
 #endif
 
++#if defined(_WIN32)
++#ifndef S_ISREG
++#define S_ISREG(m) (((m) & S_IFMT) == S_IFREG)
++#endif
++#endif
++
 Implemente_base_sans_constructeur_ni_destructeur(Entree_Fichier_base,"Entree_Fichier_base",Objet_U);
 
 Entree& Entree_Fichier_base::readOn(Entree& s)

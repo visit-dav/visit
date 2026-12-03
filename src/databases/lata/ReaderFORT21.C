@@ -32,7 +32,7 @@
 #define MAX_NAME_SIZE 16
 #define MAX_NUM_VARS 10000
 
-#ifdef WNT
+#if defined(WNT) || defined(_WIN32)
 #pragma warning(disable : 4996)
 #else
 #include <fenv.h>
@@ -203,7 +203,7 @@ inline double MyInverseReal(const double& theValue)
 //================================================================
 inline static double ToReal(const tbuff theBuff, const int theSize, const bool theIsBigEndian)
 {
-#ifdef WNT
+#if defined(WNT) || defined(_WIN32)
   // disable all floating point exceptions
   unsigned int oldx87mask = _control87(MCW_EM, MCW_EM);
 #elif defined(__APPLE__)
@@ -231,7 +231,7 @@ inline static double ToReal(const tbuff theBuff, const int theSize, const bool t
           float aResult;
           int* i = (int*)&aResult;
           *i = InverseInt(*j);
-#ifndef WNT
+#if !(defined(WNT) || defined(_WIN32))
 #if defined(__APPLE__)
           if (!isnan(aResult) && !isinf(aResult))
 #else
@@ -259,7 +259,7 @@ inline static double ToReal(const tbuff theBuff, const int theSize, const bool t
         }
     }
 
-#ifdef WNT
+#if defined(WNT) || defined(_WIN32)
   _control87(oldx87mask, MCW_EM);
 #endif
   return aRes;
