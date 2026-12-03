@@ -2,7 +2,7 @@
 # Project developers.  See the top-level LICENSE file for dates and other
 # details.  No copyright assignment is required to contribute to VisIt.
 
-project(CGNS VERSION 4.1.0)
+project(CGNS VERSION 4.5.2)
 
 # set global variables used by other libraries
 set(visit_cgns_root     ${visit_install_root}/cgns/${CGNS_VERSION})
@@ -43,9 +43,7 @@ set(CGNS_REQUIRED_DEPENDENCIES)
 if(ENABLE_HDF5)
     list(APPEND CGNS_CMAKE_OPTIONS
          -DCGNS_ENABLE_HDF5:BOOL=ON
-         -DHDF5_DIR:PATH=${visit_hdf5_root}/cmake
-         -DHDF5_INCLUDE_PATH:PATH=${visit_hdf5_include}
-         -DHDF5_LIBRARY:FILEPATH=${visit_hdf5_library})
+         -DHDF5_DIR:PATH=${visit_hdf5_root}/cmake)
     list(APPEND CGNS_REQUIRED_DEPENDENCIES HDF5)
 
     if(ENABLE_ZLIB)
@@ -68,7 +66,7 @@ visit_resolve_dependencies(
 ExternalProject_Add( CGNS
     PREFIX           CGNS
     URL              ${visit_tp_url}/${CGNS_ZIP_NAME}
-    URL_HASH         SHA256=b4584e4d0fa52c737a0fb4738157a88581df251c8c5886175ee287e1777e99fd
+    URL_HASH         SHA256=95075e1fd0b51d97b1b96b73ebe03b1a551fbcc9cd2b2b6f487ccccedcff5964 
     INSTALL_DIR      ${visit_install_root}/cgns/${CGNS_VERSION}
     CMAKE_CACHE_ARGS ${CGNS_CMAKE_OPTIONS}
     DEPENDS          ${CGNS_DEPENDS}
