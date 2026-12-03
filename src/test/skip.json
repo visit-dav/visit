@@ -19,7 +19,7 @@
                     {"category":"queries","file":"avg_value.py","cases":["avg_value_02"]},
                     {"category":"queries","file":"pick.py","cases":["Pick3DTo2D"]},
                     {"category":"plots","file":"volumePlot.py","cases":["vol_commandRecorded"]},
-                    {"category":"meshtype","file":"csg.py","cases":["csg_01","csg_03","csg_04","csg_05","csg_07","csg_08"]},
+                    {"category":"meshtype","file":"csg.py","cases":["csg_01","csg_07","csg_08"]},
                     {"platform":"win", "category":"databases","file":"ffp.py","cases":["ffp_03"]},
                     {"platform":"win", "category":"databases","file":"reopen.py"},
                     {"platform":"win", "category":"hybrid","file":"field_operators.py","cases":["field_op_04"]},
