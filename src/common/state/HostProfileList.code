@@ -60,8 +60,10 @@ Definition:
 //    David Camp, Fri Feb 26 13:53:28 PST 2010
 //    Try matching against all of the host's aliases.
 // ****************************************************************************
+#include <HostResolver.h>
 #if defined(_WIN32)
 #include <winsock2.h>
+#include <ws2tcpip.h>
 #else
 #include <netdb.h>
 #endif
@@ -78,29 +80,21 @@ HostProfileList::GetMachineProfileForHost(const std::string &hostName) const
             return m;
     }
 
-    struct hostent *hostEnt = gethostbyname(hostName.c_str());
-    if (hostEnt)
+    HostResolver hostInfo(hostName, AF_UNSPEC, 0, AI_CANONNAME);
+    if (hostInfo.IsValid())
     {
         // Check for the official host name
-        std::string fqhostName(hostEnt->h_name);
-        for(size_t i = 0; i < machines.size(); i++)
+        if (hostInfo.GetCanonicalName() != NULL)
         {
-            MachineProfile *m = (MachineProfile *)(machines[i]);
-
-            if (m->ProfileMatchesHost(fqhostName))
-                return m;
-        }
-
-        // Check all of the aliases
-        for(int j=0; hostEnt->h_aliases[j] != NULL; j++)
-        {
-            fqhostName = std::string(hostEnt->h_aliases[j]);
+            std::string fqhostName(hostInfo.GetCanonicalName());
             for(size_t i = 0; i < machines.size(); i++)
             {
                 MachineProfile *m = (MachineProfile *)(machines[i]);
 
                 if (m->ProfileMatchesHost(fqhostName))
+                {
                     return m;
+                }
             }
         }
     }

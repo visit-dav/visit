@@ -29,12 +29,16 @@
 #include <VisItException.h>
 #include <Xfer.h>
 #include <JSONNode.h>
+#include <HostResolver.h>
 
 #include <cstring>
 #include <cstdlib>
 #ifdef _WIN32
+#include <winsock2.h>
+#include <ws2tcpip.h>
 #include <io.h>
 #else
+#include <netdb.h>
 #include <unistd.h>
 #endif
 
@@ -447,19 +451,26 @@ bool ViewerProxy::ConnectToExistingViewer(const std::string& host, const int& po
 {
 
     //Step 1: Check and see if connection can be made..
-    int testSocket = socket(AF_INET, SOCK_STREAM, 0);
-    if( testSocket < 0 )
+    HostResolver server(host, AF_INET, SOCK_STREAM);
+    if(!server.IsValid())
+    {
+        std::cerr << "Unable to resolve Viewer host" << std::endl;
+        return false;
+    }
+
+    const struct addrinfo *serverAddress = server.GetAddresses();
+    int testSocket = socket(serverAddress->ai_family,
+                            serverAddress->ai_socktype,
+                            serverAddress->ai_protocol);
+    if(testSocket < 0)
     {
         std::cerr << "Socket not created (ERROR)" << std::endl;
         return false;
     }
 
     std::cout << "connecting to host: " << host << " port " << port << std::endl;
-    struct sockaddr_in sin;
-    struct hostent *server = gethostbyname(host.c_str());
-    memset(&sin, 0, sizeof(sin));
-    memcpy(&(sin.sin_addr), server->h_addr, server->h_length);
-    sin.sin_family = AF_INET;
+    struct sockaddr_in sin =
+        *reinterpret_cast<struct sockaddr_in *>(serverAddress->ai_addr);
     sin.sin_port = htons(port);
 
     if (connect(testSocket,(struct sockaddr*) &sin,sizeof(sin)) < 0)
