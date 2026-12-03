@@ -27,11 +27,11 @@ function bv_cgns_depends_on
 
 function bv_cgns_info
 {
-    export CGNS_FILE=${CGNS_FILE:-"CGNS-4.1.0.tar.gz"}
-    export CGNS_VERSION=${CGNS_VERSION:-"4.1.0"}
-    export CGNS_COMPATIBILITY_VERSION=${CGNS_COMPATIBILITY_VERSION:-"4.1"}
-    export CGNS_BUILD_DIR=${CGNS_BUILD_DIR:-"CGNS-4.1.0"}
-    export CGNS_SHA256_CHECKSUM="b4584e4d0fa52c737a0fb4738157a88581df251c8c5886175ee287e1777e99fd"
+    export CGNS_FILE=${CGNS_FILE:-"CGNS-4.5.2.tar.gz"}
+    export CGNS_VERSION=${CGNS_VERSION:-"4.5.2"}
+    export CGNS_COMPATIBILITY_VERSION=${CGNS_COMPATIBILITY_VERSION:-"4.5"}
+    export CGNS_BUILD_DIR=${CGNS_BUILD_DIR:-"CGNS-4.5.2"}
+    export CGNS_SHA256_CHECKSUM="95075e1fd0b51d97b1b96b73ebe03b1a551fbcc9cd2b2b6f487ccccedcff5964"
 }
 
 function bv_cgns_print
@@ -79,98 +79,9 @@ function bv_cgns_ensure
 }
 
 
-function apply_cgns_410_cmake_patch
-{
-    info "Patching CGNS 4.1.0 CMakeLists.txt to remove h5dump and adjust HDF5 vars"
-    patch -p0 << \EOF
---- CMakeLists.txt	2021-03-02 12:17:56.000000000 -0800
-+++ CMakeLists.txt	2026-03-05 16:06:45.175797000 -0800
-@@ -202,9 +202,15 @@
-   set (SEARCH_PACKAGE_NAME "hdf5")
- 
-   find_package (HDF5 NAMES ${SEARCH_PACKAGE_NAME} COMPONENTS ${FIND_HDF_COMPONENTS})
-+
-+  if(HDF5_FOUND)
-+      set(HDF5_static_C_FOUND ${HDF5_PROVIDES_STATIC_LIBS})
-+      set(HDF5_shared_C_FOUND ${HDF5_PROVIDES_SHARED_LIBS})
-+  endif()
-+
-   message (STATUS "HDF5 C libs:${HDF5_FOUND} static:${HDF5_static_C_FOUND} and shared:${HDF5_shared_C_FOUND}")
-   if (HDF5_FOUND)
--    add_executable (h5dump IMPORTED)
-+    #add_executable (h5dump IMPORTED)
-     if (NOT HDF5_static_C_FOUND AND NOT HDF5_shared_C_FOUND)
-       set (FIND_HDF_COMPONENTS C)
- 
-@@ -217,19 +223,19 @@
-         add_definitions (-DH5_BUILT_AS_STATIC_LIB)
-       endif (HDF5_BUILD_SHARED_LIBS)
-       if (BUILD_SHARED_LIBS AND WIN32)
--        set_property (TARGET h5dump PROPERTY IMPORTED_LOCATION "${HDF5_TOOLS_DIR}/h5dumpdll")
-+        #set_property (TARGET h5dump PROPERTY IMPORTED_LOCATION "${HDF5_TOOLS_DIR}/h5dumpdll")
-       else (BUILD_SHARED_LIBS AND WIN32)
--        set_property (TARGET h5dump PROPERTY IMPORTED_LOCATION "${HDF5_TOOLS_DIR}/h5dump")
-+        #set_property (TARGET h5dump PROPERTY IMPORTED_LOCATION "${HDF5_TOOLS_DIR}/h5dump")
-       endif (BUILD_SHARED_LIBS AND WIN32)
-     else (NOT HDF5_static_C_FOUND AND NOT HDF5_shared_C_FOUND)
-       if (BUILD_SHARED_LIBS AND HDF5_shared_C_FOUND)
--        set (LINK_LIBS ${LINK_LIBS} ${HDF5_C_SHARED_LIBRARY})
-+        set (LINK_LIBS ${LINK_LIBS} hdf5-shared )
-       else (HDF5_static_C_FOUND)
--        set (LINK_LIBS ${LINK_LIBS} ${HDF5_C_STATIC_LIBRARY})
-+        set (LINK_LIBS ${LINK_LIBS} hdf5-static)
-       endif (BUILD_SHARED_LIBS AND HDF5_shared_C_FOUND)
--      set_property (TARGET h5dump PROPERTY IMPORTED_LOCATION "${HDF5_TOOLS_DIR}/h5dump")
-+      #set_property (TARGET h5dump PROPERTY IMPORTED_LOCATION "${HDF5_TOOLS_DIR}/h5dump")
-     endif (NOT HDF5_static_C_FOUND AND NOT HDF5_shared_C_FOUND)
--    set (HDF5_DUMP_EXECUTABLE $<TARGET_FILE:h5dump>)
-+    #set (HDF5_DUMP_EXECUTABLE $<TARGET_FILE:h5dump>)
- 
-     set (HDF5_HAVE_H5PUBCONF_H 1)
-     set (HDF5_HAVE_HDF5 1)
-@@ -250,9 +256,9 @@
-     endif ()
-     set (LINK_LIBS ${LINK_LIBS} ${HDF5_LIBRARIES})
- 
--    add_executable (h5dump IMPORTED)
--    set_property (TARGET h5dump PROPERTY IMPORTED_LOCATION "${HDF5_TOOLS_DIR}/h5dump")
--    set (HDF5_DUMP_EXECUTABLE $<TARGET_FILE:h5dump>)
-+    #add_executable (h5dump IMPORTED)
-+    #set_property (TARGET h5dump PROPERTY IMPORTED_LOCATION "${HDF5_TOOLS_DIR}/h5dump")
-+    #set (HDF5_DUMP_EXECUTABLE $<TARGET_FILE:h5dump>)
-   endif (HDF5_FOUND)
-   set (HDF5_PACKAGE_NAME ${SEARCH_PACKAGE_NAME})
- 
-@@ -333,7 +339,10 @@
-   set(CGNS_ENABLE_PARALLEL "OFF" CACHE BOOL "Enable or disable parallel interface ?")
-   mark_as_advanced(CLEAR CGNS_ENABLE_PARALLEL)
-   # Check that HDF5 has parallel support
--  if (NOT (HDF5_IS_PARALLEL OR HDF5_ENABLE_PARALLEL))
-+  # HDF5 2.0 changed the cmake var that indicates MPI support to HDF5_PROVIDES_PARALLEL, see:
-+  # https://www.hdfgroup.org/2025/11/10/release-of-hdf5-2-0-0-newsletter-207/
-+  # https://github.com/HDFGroup/hdf5/pull/5716
-+  if (NOT (HDF5_IS_PARALLEL OR HDF5_ENABLE_PARALLEL OR HDF5_PROVIDES_PARALLEL))
-       message(FATAL_ERROR "HDF5 has been found, but is missing parallel support.")
-   endif()
- else (CGNS_ENABLE_HDF5 AND HDF5_NEED_MPI)
-EOF
-    if [[ $? != 0 ]] ; then
-        return 1
-    fi
-
-    return 0
-}
-
 
 function apply_cgns_patch
 {
-    if [[ ${CGNS_VERSION} == "4.1.0" ]] ; then
-        apply_cgns_410_cmake_patch
-        if [[ $? != 0 ]] ; then
-            return 1
-        fi
-    fi
-
     return 0
 }
 
