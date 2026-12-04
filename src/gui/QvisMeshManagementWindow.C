@@ -162,9 +162,6 @@ QvisMeshManagementWindow::CreateWindowContents()
     layoutCSGGroup->addWidget(discretizeUniform, 2, 1);
     discretizeAdaptive = new QRadioButton(tr("Adaptive"), pageCSGGroup);
     discretizationMode->addButton(discretizeAdaptive,1);
-#ifndef HAVE_BOOST
-    discretizeAdaptive->setEnabled(false);
-#endif
     layoutCSGGroup->addWidget(discretizeAdaptive, 2, 2);
     discretizeMultiPass = new QRadioButton(tr("Multi-pass"), pageCSGGroup);
     discretizationMode->addButton(discretizeMultiPass,2);
@@ -274,16 +271,8 @@ QvisMeshManagementWindow::UpdateWindow(bool doAll)
                 }
                 else if (dMode == MeshManagementAttributes::Adaptive)
                 {
-#ifdef HAVE_BOOST
                     discretizationMode->button(1)->setChecked(true);
                     flatEnoughLineEdit->setEnabled(true);
-#else
-                    GUIBase::Warning(tr("Adaptive not available. "
-                                     "Missing boost interval template library. "
-                                     "Overriding to Uniform."));
-                    discretizationMode->button(0)->setChecked(true);
-                    flatEnoughLineEdit->setEnabled(false);
-#endif
                 }
                 else if (dMode == MeshManagementAttributes::MultiPass)
                 {
@@ -485,15 +474,8 @@ QvisMeshManagementWindow::discretizationModeChanged(int val)
         mmAtts->SetDiscretizationMode(MeshManagementAttributes::Uniform);
     else if (val == 1)
     {
-#ifdef HAVE_BOOST
         mmAtts->SetDiscretizationMode(MeshManagementAttributes::Adaptive);
         flatEnoughLineEdit->setEnabled(true);
-#else
-        GUIBase::Warning(tr("Adaptive not available. "
-                         "Missing boost interval template library. "
-                         "Overriding to Uniform."));
-        mmAtts->SetDiscretizationMode(MeshManagementAttributes::Uniform);
-#endif
     }
     else if (val == 2)
         mmAtts->SetDiscretizationMode(MeshManagementAttributes::MultiPass);

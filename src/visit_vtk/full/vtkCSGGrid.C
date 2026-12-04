@@ -41,11 +41,6 @@
 #include <DebugStream.h>
 #include <ImproperUseException.h>
 
-#ifdef HAVE_BOOST
-#include <boost/numeric/interval.hpp>
-using boost::numeric::interval;
-#endif
-
 #include <deque>
 #include <map>
 #include <vector>
@@ -145,6 +140,144 @@ typedef enum {
     FUNC_UNKNOWN_IMPLICIT
 } ImplicitFuncType;
 
+
+/*
+// -------------------------------------------------------------------------------------//
+// interval arithmetic helpers for adpative mode
+// -------------------------------------------------------------------------------------//
+//
+// We need:
+// interval + interval
+// interval * interval
+// interval * scalar
+// square(interval)
+// lower(interval)
+// upper(interval)
+//
+// References:
+//  interval addition: ([a, b] + [c, d] = [a + c, b + d])
+//  interval multiplication: ([a, b] * [c, d] = [min(ac, ad, bc, bd), max(ac, ad, bc, bd)])
+//  Scalar mult, sign is important (neg scaling, scales and flips upper and lower)
+*/
+
+// -------------------------------------------------------------------------------------//
+struct Interval {
+    constexpr Interval() noexcept :
+    lower(std::numeric_limits<double>::infinity()),
+    upper(-std::numeric_limits<double>::infinity())
+    {}
+
+    constexpr Interval(double l, double u) noexcept :
+    lower(l), upper(u)
+    {}
+
+    double lower;
+    double upper;
+};
+
+// ival add ( ival_a + ival_b)
+inline Interval add(const Interval &a,const Interval &b)
+{
+    return Interval(a.lower  + b.lower, a.upper + b.upper);
+}
+
+// scalar add ( ival + scalar)
+inline Interval add(const Interval &a, double v)
+{
+    return Interval(a.lower  + v, a.upper + v);
+}
+
+// ival add ( ival_a + ival_b)
+inline Interval operator+(const Interval &a, const Interval &b)
+{
+    return add(a,b);
+}
+
+// scalar add ( ival + scalar)
+inline Interval operator+(const Interval &a, const double v)
+{
+    return add(a,v);
+}
+
+// scalar add ( scalar + ival)
+inline Interval operator+(double v, const Interval &a)
+{
+    return add(a,v);
+}
+
+// ivl mult ( ivl_a * ival_b)
+inline Interval mult(const Interval &a, const Interval &b)
+{
+    // ([a, b] * [c, d] = [min(ac, ad, bc, bd), max(ac, ad, bc, bd)])
+    const double p0 = a.lower * b.lower;
+    const double p1 = a.lower * b.upper;
+    const double p2 = a.upper * b.lower;
+    const double p3 = a.upper * b.upper;
+
+    return Interval(std::min(std::min(p0, p1), std::min(p2, p3)),
+                    std::max(std::max(p0, p1), std::max(p2, p3)));
+}
+
+// scalar mult ( ivl * scalar)
+inline Interval mult(const Interval &a, double v)
+{
+    if(v > 0.0)
+    {
+        return Interval(v * a.lower, v * a.upper);
+    }
+    else if(v < 0.0)
+    {
+        return Interval(v * a.upper, v * a.lower);
+    }
+    else // 0
+    {
+        return Interval(0.0, 0.0);
+    }
+}
+
+// scalar mult ( ivl * scalar)
+inline Interval operator*(const Interval& a, double v)
+{
+    return mult(a,v);
+}
+
+// scalar mult ( scalar * ivl)
+inline Interval operator*(double v, const Interval& a)
+{
+    return mult(a,v);
+}
+
+// ivl mult ( ivl_a * ivl_b)
+inline Interval operator*(const Interval& a, const Interval& b)
+{
+    return mult(a,b);
+}
+
+// ivl square ( ivl * ivl)
+inline Interval square(const Interval &a)
+{
+    // this could be optimzed
+    return mult(a,a);
+}
+
+// helper to access lower that matches existing logic
+inline const double &lower(const Interval &a)
+{
+    return a.lower;
+}
+
+// helper to access upper that matches existing logic
+inline const double &upper(const Interval &a)
+{
+    return a.upper;
+}
+
+/*
+// -------------------------------------------------------------------------------------//
+// end of interval helpers
+// -------------------------------------------------------------------------------------//
+*/
+
 inline double
 relative_diff(double val1, double val2)
 {
@@ -201,25 +334,25 @@ double ComputeRelativeTol(double absTol,
 
 bool
 vtkCSGGrid::Box::IsFlatEnough2(const double *const gridBoundaries,
-    int boundaryId, double tol)
+                               int boundaryId,
+                               double tol)
 {
-#ifdef HAVE_BOOST
     const double *const a = &gridBoundaries[boundaryId * NUM_QCOEFFS]; 
-
-    // compute spatial box
-    interval<double> X(x0,x1);
-    interval<double> Y(y0,y1);
-    interval<double> Z(z0,z1);
 
     // quick check for planar functions. They're always flat
     if (a[0] == 0.0 && a[1] == 0.0 && a[2] == 0.0 &&
         a[3] == 0.0 && a[4] == 0.0 && a[5] == 0.0)
         return true;
 
+    // compute spatial box
+    Interval X(x0,x1);
+    Interval Y(y0,y1);
+    Interval Z(z0,z1);
+
     // compute gradient box components (e.g. intervals of grad components)
-    interval<double> gradX = 2*a[0]*X + a[3]*Y + a[5]*Z + a[6];
-    interval<double> gradY = 2*a[1]*Y + a[3]*X + a[4]*Z + a[7];
-    interval<double> gradZ = 2*a[2]*Z + a[4]*Y + a[5]*X + a[8];
+    Interval gradX = 2*a[0]*X + a[3]*Y + a[5]*Z + a[6];
+    Interval gradY = 2*a[1]*Y + a[3]*X + a[4]*Z + a[7];
+    Interval gradZ = 2*a[2]*Z + a[4]*Y + a[5]*X + a[8];
 
     //
     // see if the grad-box contains the origin. If so, it
@@ -228,7 +361,7 @@ vtkCSGGrid::Box::IsFlatEnough2(const double *const gridBoundaries,
     if (lower(gradX)<0.0 && upper(gradX)>0.0 &&
         lower(gradY)<0.0 && upper(gradY)>0.0 &&
         lower(gradZ)<0.0 && upper(gradZ)>0.0)
-        return false;   
+        return false;
 
     // compute vector to center of grad box
     double vgx = (lower(gradX) + upper(gradX)) / 2.0;
@@ -273,9 +406,6 @@ vtkCSGGrid::Box::IsFlatEnough2(const double *const gridBoundaries,
         return true;
 
     return false;
-#else
-    return false;
-#endif
 }
 
 bool
@@ -301,13 +431,13 @@ vtkCSGGrid::Box::CanBeCut2(const double *const gridBoundaries,
 vtkCSGGrid::Box::FuncState
 vtkCSGGrid::Box::EvalBoxStateOfBoundary(const double *const a, double tol) const
 {
-#ifdef HAVE_BOOST
-    interval<double> X(x0,x1);
-    interval<double> Y(y0,y1);
-    interval<double> Z(z0,z1);
 
-    interval<double> v = a[0]*square(X) + a[1]*square(Y) + a[2]*square(Z) + 
-                 a[3]*X*Y + a[4]*Y*Z + a[5]*X*Z + 
+    Interval X(x0,x1);
+    Interval Y(y0,y1);
+    Interval Z(z0,z1);
+
+    Interval v = a[0]*square(X) + a[1]*square(Y) + a[2]*square(Z) +
+                 a[3]*X*Y + a[4]*Y*Z + a[5]*X*Z +
                  a[6]*X + a[7]*Y + a[8]*Z + a[9];
 
     if ((lower(v) < 0) && (upper(v) < 0))
@@ -316,9 +446,6 @@ vtkCSGGrid::Box::EvalBoxStateOfBoundary(const double *const a, double tol) const
         return GT_ZERO;
     else
         return EQ_ZERO;
-#else
-    return EQ_ZERO;
-#endif
 }
 
 // curBox and tol are unused args here
