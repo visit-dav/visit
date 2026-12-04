@@ -621,6 +621,11 @@ const ReaderFORT21::FieldInfo& ReaderFORT21::getConstFieldInfo(const std::string
 {
   return getConstFieldInfo(getElementInfo(name_stack), name_field);
 }
+const ReaderFORT21::FieldInfo& ReaderFORT21::getFieldInfo(const std::string& name_stack, const std::string& name_field) const
+{
+  return getFieldInfo(getElementInfo(name_stack), name_field);
+}
+
 const ReaderFORT21::FieldInfo& ReaderFORT21::getVarFieldInfo(const ElementInfo& eleminfo, const std::string& name_field) const
 {
   for (auto f = eleminfo.VarFields_.find(name_field); f != eleminfo.VarFields_.end(); f++)
@@ -631,6 +636,18 @@ const ReaderFORT21::FieldInfo& ReaderFORT21::getVarFieldInfo(const ElementInfo& 
 }
 const ReaderFORT21::FieldInfo& ReaderFORT21::getConstFieldInfo(const ElementInfo& eleminfo, const std::string& name_field) const
 {
+  for (auto f = eleminfo.ConstFields_.find(name_field); f != eleminfo.ConstFields_.end(); f++)
+    {
+      return f->second;
+    }
+  throw std::invalid_argument(name_field + " No such const");
+}
+const ReaderFORT21::FieldInfo& ReaderFORT21::getFieldInfo(const ElementInfo& eleminfo, const std::string& name_field) const
+{
+  for (auto f = eleminfo.VarFields_.find(name_field); f != eleminfo.VarFields_.end(); f++)
+    {
+      return f->second;
+    }
   for (auto f = eleminfo.ConstFields_.find(name_field); f != eleminfo.ConstFields_.end(); f++)
     {
       return f->second;
@@ -653,11 +670,32 @@ std::vector<std::string> ReaderFORT21::getConstFieldNames(const std::string& nam
     res.push_back(e.first);
   return res;
 }
+std::vector<std::string> ReaderFORT21::getFieldNames(const std::string& name_stack) const
+{
+  const ElementInfo& eleminfo = getElementInfo(name_stack);
+  std::vector<std::string> res;
+  for (auto& e : eleminfo.VarFields_)
+    res.push_back(e.first);
+  for (auto& e : eleminfo.ConstFields_)
+    {
+      const std::string& someName = e.first;
+      if (std::find(res.begin(), res.end(), someName) == res.end())
+        res.push_back(someName);
+    }
+  return res;
+}
+
 file_pos_t ReaderFORT21::getOffsetVarField(const std::string& name_stack, const std::string& name_field, const int& id_time_field) const
 {
 
   const ElementInfo& eleminfo = getElementInfo(name_stack);
   const FieldInfo& fieldinfo = getVarFieldInfo(eleminfo, name_field);
+  return getOffsetVarField(eleminfo,fieldinfo,id_time_field);
+}
+
+file_pos_t ReaderFORT21::getOffsetVarField(const ElementInfo& eleminfo, const FieldInfo& fieldinfo, const int& id_time_field) const
+{
+
   if (eleminfo.stack_var_)
     return fieldinfo.offsets_[id_time_field];
   int id_time = eleminfo.index_times_.at(id_time_field);
@@ -672,11 +710,18 @@ template <typename _TYPE_> void ReaderFORT21::getValuesVarFieldOnIndex(const std
   //std::vector<float> values(ntimes);
   data.resize(ntimes);
 
+  const ElementInfo& eleminfo = getElementInfo(name_stack);
+  const FieldInfo& fieldinfo = getFieldInfo(eleminfo, name_field);
+  bool VarField= !fieldinfo.is_const_in_time();
   // int i=0;
   for (unsigned int local_index_time=0; local_index_time< ntimes; local_index_time++)
     {
       std::vector<_TYPE_> datap;
-      getValuesVarField(name_stack, name_field, datap, local_index_time);
+      if (VarField)
+        getValuesVarField(eleminfo,fieldinfo, name_field, datap, local_index_time);
+      else
+        getValuesConstField(name_stack, name_field, datap);
+
 
       if (datap.size()==1)
         data[local_index_time]= datap[0];
@@ -704,15 +749,21 @@ void fromfloattodouble(const  std::vector<_TYPE_>& data0,  std::vector<_TYPE2_>&
 
 template <typename _TYPE_> void ReaderFORT21::getValuesVarField(const std::string& name_stack, const std::string& name_field, std::vector<_TYPE_>& data, const int& id_time_field) const
 {
+
+  const ElementInfo& eleminfo = getElementInfo(name_stack);
+  const FieldInfo& fieldinfo = getVarFieldInfo(eleminfo, name_field);
+  return getValuesVarField(eleminfo,  fieldinfo,  name_field, data,  id_time_field);
+}
+
+template <typename _TYPE_> void ReaderFORT21::getValuesVarField(const ElementInfo& eleminfo, const FieldInfo& fieldinfo, const std::string& name_field, std::vector<_TYPE_>& data, const int& id_time_field) const
+{
   if(std::is_same<_TYPE_, double>::value)
     {
       std::vector<float> data0;
-      getValuesVarField(name_stack, name_field,  data0,id_time_field);
+      getValuesVarField(eleminfo,fieldinfo,  name_field,data0,id_time_field);
       fromfloattodouble(data0,data);
       return;
     }
-  const ElementInfo& eleminfo = getElementInfo(name_stack);
-  const FieldInfo& fieldinfo = getVarFieldInfo(eleminfo, name_field);
   data.resize(fieldinfo.size_*fieldinfo.nb_parts());
   /* int aSize = (myIsSimpleReal && aSizeOfReal == 4) ? 4 : 8;
    int typi = fieldinfo.type;
@@ -727,7 +778,7 @@ template <typename _TYPE_> void ReaderFORT21::getValuesVarField(const std::strin
       if(!std::is_same<_TYPE_, int>::value)
         {
           std::vector<int> data2 ;
-          getValuesVarField(name_stack,name_field, data2,id_time_field);
+          getValuesVarField(eleminfo,fieldinfo,name_field, data2,id_time_field);
           size_t n= data2.size();
           data.resize(n);
           if(std::is_same<_TYPE_, float>::value)
@@ -738,7 +789,7 @@ template <typename _TYPE_> void ReaderFORT21::getValuesVarField(const std::strin
                   datab[c]=float(data2[c]);
                 }
               if (verbosity_>3)
-                std::cerr<<"field int, data conversion to float " << name_field<< " "<< id_time_field<<std::endl;
+                std::cerr<<"field int, data conversion to float "<< id_time_field<<std::endl;
               return;
             }
           else
@@ -756,21 +807,35 @@ template <typename _TYPE_> void ReaderFORT21::getValuesVarField(const std::strin
     throw std::invalid_argument("field type not implemented");
 
   size_t aSizeOfRecordLength = fieldinfo.size() * sizeof(_TYPE_);
-  file_pos_t fp = getOffsetVarField(name_stack,name_field,id_time_field) ;
+  file_pos_t fp = getOffsetVarField(eleminfo,fieldinfo,id_time_field) ;
   set_file_pos(myField.getFile(), fp, SEEK_SET);
   if (fread(data.data(), aSizeOfRecordLength, 1, myField.getFile()) != 1)
-    throw std::invalid_argument("error reading");
+    throw std::invalid_argument("error reading1");
   for (int p=2; p<=fieldinfo.nb_parts(); p++)
     {
       std::string nn = name_field+"_layer"+std::to_string(p);
-      file_pos_t fp2 = getOffsetVarField(name_stack,nn,id_time_field) ;
+      file_pos_t fp2 = getOffsetVarField(eleminfo, getVarFieldInfo(eleminfo, nn),id_time_field) ;
       set_file_pos(myField.getFile(), fp2, SEEK_SET);
       //std::cout<<p << " "<<(p-1)*fieldinfo.size()<< "iuuu  "<<data.data()[(p-1)*data.size()]<< std::endl;
       if (fread(data.data()+(p-1)*fieldinfo.size(), aSizeOfRecordLength, 1, myField.getFile()) != 1)
-        throw std::invalid_argument("error reading");
+        throw std::invalid_argument("error reading2");
     }
 }
 
+template <typename _TYPE_> void ReaderFORT21::getValuesField(const std::string& name_stack, const std::string& name_field, std::vector<_TYPE_>& data, const int& id_time_field) const
+{
+
+  const ElementInfo& eleminfo = getElementInfo(name_stack);
+
+  for (auto f = eleminfo.VarFields_.find(name_field); f != eleminfo.VarFields_.end(); f++)
+    {
+      return getValuesVarField(eleminfo,f->second,name_field,data,id_time_field);
+    }
+
+  //if (id_time_field!=0) throw std::invalid_argument("aie...");
+  return getValuesConstField(name_stack,name_field,data);
+
+}
 int ReaderFORT21::getIndexFromTime(const std::string& name_stack, const double& t, const std::string& method) const
 {
   std::vector<double> times = getTimesStack(name_stack);
@@ -1235,9 +1300,17 @@ void ReaderFORT21::getInterpolatedValuesVarPos(const std::string& name_stack, co
 void ReaderFORT21::getInterpolatedValuesVarPos(const std::string& name_stack, const std::string& name_field, std::vector<float>& data) const
 {
   const ElementInfo& eleminfo = getElementInfo(name_stack);
-  auto loc =getVarFieldInfo(name_stack, name_field).localisation_of_field();
+  auto loc =getFieldInfo(name_stack, name_field).localisation_of_field();
   if  ((eleminfo.type_ == "AXIALRAV")|| (eleminfo.type_ == "WALAXRAV")|| (eleminfo.type_ == "FUELRAV"))
     {
+      if(0)
+        //if ((loc == ReaderFORT21::LocalisationField::L_GLOBAL))
+        {
+
+          data.resize(1);
+          data[0]=0.;
+          return;
+        }
       if ((loc == ReaderFORT21::LocalisationField::L_GLOBAL)|| (loc == ReaderFORT21::LocalisationField::L_ELEM)
           ||(loc == ReaderFORT21::LocalisationField::L_TRACE)|| (loc == ReaderFORT21::LocalisationField::L_TWALL))
         {
@@ -1268,6 +1341,12 @@ void ReaderFORT21::getInterpolatedValuesVarPos(const std::string& name_stack, co
         {
           data.resize(nbcell);
         }
+      else if (loc == ReaderFORT21::LocalisationField::L_VOLDEF)
+        {
+          getValuesConstField(name_stack, "COTE",  data);
+          return;
+        }
+
       else
         data.resize(nbcell+1);
       std::iota(data.begin(),data.end(),0.0f);
@@ -1300,7 +1379,7 @@ void ReaderFORT21::getInterpolatedValuesVarField(const std::string& name_stack, 
       std::cerr<<"fix last time"<<std::endl;
       index=int(stak_times.size()-1);
     }
-  getValuesVarField(name_stack, name_field,data, index);
+  getValuesField(name_stack, name_field,data, index);
 }
 
 
@@ -1386,7 +1465,7 @@ std::vector<std::string> ReaderFORT21::getValuesConstNames(const std::string& na
   res0=(char*)malloc(aNameSize*N);
   size_t aSizeOfRecordLength =  N*aNameSize*sizeof(char);
   if (fread(res0, aSizeOfRecordLength, 1, myField.getFile()) != 1)
-    throw std::invalid_argument("error reading");
+    throw std::invalid_argument("error reading3");
   for (int i=0; i<N; i++)
     {
       char* resi ;
@@ -1401,6 +1480,15 @@ std::vector<std::string> ReaderFORT21::getValuesConstNames(const std::string& na
   free(res0);
   return res;
 }
+
+file_pos_t  ReaderFORT21::getOffsetConstField(const std::string& name_stack, const std::string& name_field) const
+{
+  const ElementInfo& eleminfo = getElementInfo(name_stack);
+  const FieldInfo& fieldinfo = getConstFieldInfo(eleminfo, name_field);
+  file_pos_t fp = fieldinfo.offsets_.back();
+  return fp;
+}
+
 template <typename _TYPE_> void ReaderFORT21::getValuesConstField(const std::string& name_stack, const std::string& name_field, std::vector<_TYPE_>& data) const
 {
   if(std::is_same<_TYPE_, double>::value)
@@ -1442,7 +1530,7 @@ template <typename _TYPE_> void ReaderFORT21::getValuesConstField(const std::str
   set_file_pos(myField.getFile(), fp, SEEK_SET);
   size_t aSizeOfRecordLength = data.size() * sizeof(_TYPE_);
   if (fread(data.data(), aSizeOfRecordLength, 1, myField.getFile()) != 1)
-    throw std::invalid_argument("error reading");
+    throw std::invalid_argument("error reading4");
 }
 
 //=======================================================================
@@ -1897,8 +1985,18 @@ bool ReaderFORT21::readDesStack(bool theSkip)
           fieldinfo.size_ = nbPnt;
           fieldinfo.nb_parts_=1;
           fieldinfo.localisation_of_field_= locfield;
+          fieldinfo.const_in_time_=false;
           if (constPart)
             {
+              fieldinfo.const_in_time_=true;
+              if  ((eleminfo.type_ == "VOLUMRIF"))
+                if(fieldinfo.localisation_of_field_==LocalisationField::L_GLOBAL)
+                  {
+                    if (fieldinfo.size_>1)
+                      {
+                        fieldinfo.localisation_of_field_=LocalisationField::L_VOLDEF;
+                      }
+                  }
               fieldinfo.offsets_.push_back(posdata) ;
               if (eleminfo.ConstFields_.count(aQName)>0)
                 {
@@ -2047,6 +2145,7 @@ ReaderFORT21::BasicMesh::BasicMesh()
   , nbnodes_(0)
   , nodes_per_elem_(0)
   , nb_elems_(0)
+  , cylindrical_(false)
   , connectivity_(0)
   , coords_(0)
 {
@@ -2356,7 +2455,9 @@ ReaderFORT21::BasicMesh ReaderFORT21::getMeshStack_(const std::string& name_stac
            || (eleminfo.type_ == "WAL3DRAV"))
     {
       bool cylindrical=false;
-      std::vector<float> tabx,taby,tabz;
+      std::vector<float>& tabx = mesh.x_;
+      std::vector<float>& taby = mesh.y_;
+      std::vector<float>& tabz = mesh.z_;
       if  (eleminfo.type_ == "WAL3DRAV")
         {
           auto namepere = getValuesConstNames(name_stack,"NAMPER")[0];
@@ -2404,11 +2505,15 @@ ReaderFORT21::BasicMesh ReaderFORT21::getMeshStack_(const std::string& name_stac
       int ny=int(taby.size())-1;
       int nz=int(tabz.size())-1;
       unsigned int NT = (nx*ny*nz);
+      mesh.nx_=nx;
+      mesh.ny_=ny;
+      mesh.nz_=nz;
       mesh.nb_elems_=NT;
-      if (incomplet)
-        return mesh;
       mesh.space_dim_ = 3;
       mesh.mesh_dim_=3;
+      mesh.cylindrical_ = cylindrical;
+      if (incomplet)
+        return mesh;
       mesh.nbnodes_=((nx+1)*(ny+1)*(nz+1));
 
       mesh.coords_.resize(mesh.nbnodes_*3,-1000.);
@@ -2472,6 +2577,9 @@ template void ReaderFORT21::getInterpolatedValuesVarField(const std::string& nam
 template void ReaderFORT21::getInterpolatedValuesVarField(const std::string& name_stack, const std::string& name_field, std::vector<int>& data, const int& id_time_field) const;
 template void ReaderFORT21::getValuesVarField(const std::string& name_stack, const std::string& name_field, std::vector<double>& data, const int& id_time_field) const;
 template void ReaderFORT21::getValuesVarField(const std::string& name_stack, const std::string& name_field, std::vector<float>& data, const int& id_time_field) const;
+template void ReaderFORT21::getValuesField(const std::string& name_stack, const std::string& name_field, std::vector<int>& data, const int& id_time_field) const;
+template void ReaderFORT21::getValuesField(const std::string& name_stack, const std::string& name_field, std::vector<double>& data, const int& id_time_field) const;
+template void ReaderFORT21::getValuesField(const std::string& name_stack, const std::string& name_field, std::vector<float>& data, const int& id_time_field) const;
 template void ReaderFORT21::getValuesVarField(const std::string& name_stack, const std::string& name_field, std::vector<int>& data, const int& id_time_field) const;
 template void ReaderFORT21::getValuesVarFieldOnIndex(const std::string& name_stack, const std::string& name_field, std::vector<double>& data, const int& id_index) const;
 template void ReaderFORT21::getValuesVarFieldOnIndex(const std::string& name_stack, const std::string& name_field, std::vector<float>& data, const int& id_index) const;

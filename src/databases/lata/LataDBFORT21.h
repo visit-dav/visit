@@ -13,7 +13,7 @@
  *
  *****************************************************************************/
 #include "ReaderFORT21.h"
-
+#include "LataFilter.h"
 /* Description: Reads the .lata database in the given file indicating than the
  *  associated data files will be found in directory "prefix".
  *  If not empty, "prefix" must finish with a '/'.
@@ -26,27 +26,47 @@
  */
 
 
-void clear_map_mesh(std::map<std::string,ReaderFORT21::BasicMesh*>& map_basicmeshses_)
-{
-  for (auto& a : map_basicmeshses_)
-    {
-      delete a.second;
-      a.second=NULL;
-    }
-  map_basicmeshses_.clear();
-}
-
 class MapBasicMesh
 {
   friend LataDB;
 public:
-  ~MapBasicMesh() { /*clear_map_mesh(map_basicmeshses_);i*/ }
+  ~MapBasicMesh() { map_basicmeshses_.clear(); }
 private:
   mutable std::map<std::string,ReaderFORT21::BasicMesh>  map_basicmeshses_;
 };
 
-void LataDB::read_master_file_fort21(const char *prefix, const char *filename)
+void change_mesh(ReaderFORT21::BasicMesh& mesh,  const std::string& meshname)
 {
+  // in futur we want to change the mesh to 3D mesh
+}
+
+void LataDB::read_master_file_fort21(const char *prefix, const char *filename0)
+{
+  std::string  file0(filename0);
+  std::string  file(file0);
+  std::string onedomain;
+  std::size_t found = file0.find("_part_of_");
+  if (found!=std::string::npos)
+    {
+      onedomain= file0.substr(0,found);
+      Nom path_prefix,basename;
+      LataOptions::extract_path_basename(onedomain.c_str(),  path_prefix, basename);
+      onedomain=basename;
+
+      Nom filepath,_file;
+      split_path_filename(filename0, filepath,_file );
+      file=filepath;
+      file += file0.substr(found+strlen("_part_of_"));
+      Journal(1) << " read_master_file_fort21 " <<prefix<<" " <<file << " reduce to domain "<< onedomain<< std::endl;
+    }
+  const char* filename= file.c_str();
+
+  if (onedomain!=std::string(""))
+    if (Nom(filename).finit_par(".21"))
+      if (!Nom(filename).finit_par("FORT.21"))
+        {
+          onedomain=file0.substr(0,file0.find(".21"));
+        }
 
   Journal(1) << "read_master_file_fort21 " <<prefix<<" " <<filename << endl;
   ReaderFORT21 parser;
@@ -74,27 +94,20 @@ void LataDB::read_master_file_fort21(const char *prefix, const char *filename)
   basicmeshses_ = new MapBasicMesh();
   std::map<std::string,ReaderFORT21::BasicMesh>& map_basicmeshses = basicmeshses_->map_basicmeshses_;
   //int first=1;
-  std::string onedomain;
   for (unsigned int i=0; i<geoms.size(); i++)
     {
       LataDBGeometry dom;
       dom.timestep_ = timesteps_.size()-1;
       dom.name_=geoms[i];
-      ReaderFORT21::BasicMesh mesh= parser.getMeshStack(geoms[i]);
 
-      if (Nom(filename).finit_par(".21"))
-        if (!Nom(filename).finit_par("FORT.21"))
-          {
-            if (!Nom(filename).finit_par(Nom(geoms[i])+Nom(".21")))
-              {
-                std::cerr<<" we dont load " << geoms[i]<< std::endl;
-                continue;
-              }
-            else
-              {
-                onedomain=geoms[i];
-              }
-          }
+      if (onedomain!=std::string("")&& onedomain!=geoms[i])
+        {
+          Journal(2) <<"we dont load " << geoms[i]<< std::endl;
+          continue;
+        }
+      ReaderFORT21::BasicMesh mesh= parser.getMeshStack(geoms[i]);
+      change_mesh(mesh,geoms[i]);
+
       if (mesh.type_mesh_!=ReaderFORT21::MESH_Polygone)
         if (mesh.type_mesh_!=ReaderFORT21::MESH_Polyedre)
           if (mesh.type_mesh_!=ReaderFORT21::MESH_Hexa)
@@ -147,7 +160,8 @@ void LataDB::read_master_file_fort21(const char *prefix, const char *filename)
     {
       const std::string& geomname = a.first;
       std::vector<std::string> fields;
-      fields= parser.getVarFieldNames(geomname);
+      //fields= parser.getVarFieldNames(geomname);
+      fields= parser.getFieldNames(geomname);
       //auto index_t =parser.getTimesIndexStack(geomname);
       auto timesf=parser.getTimesStack(geomname);
       if (times.size()!=timesf.size()) std::cout<<geomname << " soucis " << times.size()<< "  " << timesf.size()<< std::endl;
@@ -156,20 +170,14 @@ void LataDB::read_master_file_fort21(const char *prefix, const char *filename)
       for (unsigned int i=0; i<fields.size(); i++)
         {
           LataDBField som;
-
           som.name_ = fields[i];
-          //if (som.name_.finit_par("%")) continue;
-
           som.filename_ = filename;
-
-
           som.nature_ = LataDBField::SCALAR;
-
-
           Nom meshname = geomname;
           som.geometry_ = meshname;
 
-          ReaderFORT21::FieldInfo fieldinfo = parser.getVarFieldInfo(meshname.getString(),fields[i]);
+          ReaderFORT21::FieldInfo fieldinfo = parser.getFieldInfo(meshname.getString(),fields[i]);
+          bool VarField= !fieldinfo.is_const_in_time();
           if (fieldinfo.type_of_field()== ReaderFORT21::T_REAL)
             {
               som.datatype_ = default_type_float(); // ??
@@ -180,7 +188,6 @@ void LataDB::read_master_file_fort21(const char *prefix, const char *filename)
             }
           else
             continue;
-          //if ((fieldinfo.size()*fieldinfo.nb_parts()==mesh.nb_elems_)||(fieldinfo.size()*fieldinfo.nb_parts()==mesh.nb_elems_+2))
           if (fieldinfo.localisation_of_field()== ReaderFORT21::L_ELEM)
             {
               som.size_=mesh.nb_elems_;
@@ -188,25 +195,60 @@ void LataDB::read_master_file_fort21(const char *prefix, const char *filename)
               som.localisation_="ELEM";
               if (fieldinfo.nb_parts()>1) som.nature_ = LataDBField::WALLSCALAR;
 
+              som.nb_comp_=1;
+
             }
           else
-            continue;
-          som.nb_comp_=1;
+            {
+
+              //  if (VarField&& (mesh.space_dim_==3)&&((fieldinfo.localisation_of_field()== ReaderFORT21::L_DUALX)||(fieldinfo.localisation_of_field()== ReaderFORT21::L_DUALY)|| (fieldinfo.localisation_of_field()== ReaderFORT21::L_DUALZ)))
+              if (VarField&& (mesh.space_dim_==3)&&((fieldinfo.localisation_of_field()== ReaderFORT21::L_DUALZ)))
+                {
+                  som.nb_comp_=3;
+                  som.name_.prefix("Z");
+                  som.name_+="_to_Elem";
+                  som.localisation_="ELEM";
+                  som.size_=mesh.nb_elems_;
+                  som.nature_ = LataDBField::VECTOR;
+                }
+              else
+                continue;
+            }
 
 
           int indexf=0;
           for (unsigned int  index=0; index<times.size(); index++)
             {
               file_pos_t fp;
-	      if (indexf>=int(timesf.size()))
-	      {
-		indexf--;
+              if (indexf>=int(timesf.size()))
+                {
+                  indexf--;
                   Journal(0) << geomname<< " "<< fields[i]<<" We use time "<< timesf[indexf] <<" for " << times[index]<<std::endl;
-	      }
-              fp  = parser.getOffsetVarField(geomname,fields[i],indexf) ;
+                }
+              if (VarField)
+                fp = parser.getOffsetVarField(geomname,fields[i],indexf) ;
+              else
+                fp = parser.getOffsetConstField(meshname.getString(),fields[i]) ;
+
               som.datatype_.file_offset_ = fp;
+              if ( som.nature_ == LataDBField::VECTOR)
+                {
+                  som.datatype_.file_offset_z_=fp;
+                  std::string p(fields[i]);
+                  p.pop_back();
+                  try
+                    {
+                      som.datatype_.file_offset_x_= parser.getOffsetVarField(geomname,p+("X"),indexf) ;
+                      som.datatype_.file_offset_y_= parser.getOffsetVarField(geomname,p+("Y"),indexf) ;
+                    }
+                  catch(...)
+                    {
+                      continue;
+                    }
+
+                }
               add(index+1,som);
-	      
+
               if (times[index]<timesf[indexf])
                 {
                   Journal(0) <<" We use time "<< timesf[indexf] <<" for " << times[index]<<std::endl;
@@ -238,7 +280,10 @@ int LataDB::read_data2_fort21_( LataDataFile& f,
           ReaderFORT21 parser;
           parser.setFile(fld.filename_.getString());
           parser.parse();
-          map_basicmeshses[fld.geometry_.getString()] = parser.getMeshStack(fld.geometry_.getString());
+          auto& meshname = fld.geometry_.getString();
+          ReaderFORT21::BasicMesh mesh= parser.getMeshStack(meshname);
+          change_mesh(mesh,meshname);
+          map_basicmeshses[meshname] = mesh;
         }
       const ReaderFORT21::BasicMesh& mesh = (map_basicmeshses[fld.geometry_.getString()]);
 
@@ -317,7 +362,100 @@ int LataDB::read_data2_fort21_( LataDataFile& f,
             }
           return 1;
         }
-      return 0;
+      else
+        {
+          if(std::is_same<C_Tab, BigFloatTab>::value)
+            if (fld.name_.finit_par("_to_Elem"))
+              {
+                //int dir=3;
+
+                std::map<std::string,ReaderFORT21::BasicMesh>& map_basicmeshses = basicmeshses_->map_basicmeshses_;
+                const ReaderFORT21::BasicMesh& mesh = (map_basicmeshses[fld.geometry_.getString()]);
+                data->resize(mesh.nb_elems_,fld.nb_comp_);
+                // on lit les 3 composantes// on a stocké la premiere
+                const int nz=mesh.nz_;
+                const int ny=mesh.ny_;
+                const int nx=mesh.nx_;
+
+                LataDBField VX(fld);
+                std::vector<C_Tab> V_tab(3);
+                for (int dir1=0; dir1<fld.nb_comp_; dir1++)
+                  {
+                    int dir=2-dir1;
+                    int nf =(nz+(dir==2))*(ny+(dir==1)*(mesh.cylindrical_==false))*(nx+(dir==0));
+                    VX.size_=nf;
+                    VX.nb_comp_=1;
+                    switch(dir)
+                      {
+                      case 0:
+                        VX.datatype_.file_offset_ = fld.datatype_.file_offset_x_;
+                        break;
+                      case 1:
+                        VX.datatype_.file_offset_ = fld.datatype_.file_offset_y_;
+                        break;
+                      case 2:
+                        VX.datatype_.file_offset_ = fld.datatype_.file_offset_z_;
+                        break;
+                      default:
+                        return 0;
+                      }
+                    VX.name_="ooo";
+                    read_data2_(f,VX,&V_tab[dir],debut,nf);
+                  }
+
+                float demi=0.5f;
+                if (mesh.cylindrical_==false)
+                  {
+                    for (int dir=0; dir<fld.nb_comp_; dir++)
+                      {
+                        int nzf=nz+(dir==2);
+                        int nyf=ny+(dir==1)*(mesh.cylindrical_==false);
+                        for (int i=0; i<mesh.nx_; i++)
+                          for (int j=0; j<mesh.ny_; j++)
+                            for (int k=0; k<mesh.nz_; k++)
+                              {
+                                int nc=k+nz*(j+ny*i);
+                                int cz= k+(nzf)*(j+nyf*i);
+                                // opposite face of the cell along dir (faces are stored k fastest, then j, then i)
+                                int cz1= cz+(dir==2 ? 1 : (dir==1 ? nzf : nzf*nyf));
+                                (*data)(nc,dir)= (V_tab[dir](cz,0)+V_tab[dir](cz1,0))*demi;
+                              }
+                      }
+                  }
+                else
+                  {
+
+                    for (int j=0; j<mesh.ny_; j++)
+                      {
+                        float theta=(mesh.y_[j]+mesh.y_[j+1])*demi;
+                        float cosinus=cos(theta);
+                        float sinus=sin(theta);
+                        for (int i=0; i<mesh.nx_; i++)
+                          for (int k=0; k<mesh.nz_; k++)
+                            {
+                              int nc=k+nz*(j+ny*i);
+                              for (int dir=0; dir<fld.nb_comp_; dir++)
+                                {
+                                  int nzf=nz+(dir==2);
+                                  int nyf=ny+(dir==1)*(mesh.cylindrical_==false);
+                                  int cz= k+(nzf)*(j+nyf*i);
+                                  // opposite face of the cell along dir (faces are stored k fastest, then j, then i)
+                                  int cz1= cz+(dir==2 ? 1 : (dir==1 ? nzf : nzf*nyf));
+                                  if ((dir==1) && j==mesh.ny_-1) cz1=k+nzf*(nyf*i); // v 2Pi = v 0
+                                  (*data)(nc,dir)= (V_tab[dir](cz,0)+V_tab[dir](cz1,0))*demi;
+                                }
+                              auto vr=(*data)(nc,0);
+                              auto vtheta=(*data)(nc,1);
+                              (*data)(nc,0)= cosinus*vr-sinus*vtheta;
+                              (*data)(nc,1)= sinus*vr+cosinus*vtheta;
+                            }
+                      }
+                  }
+
+                return 1;
+              }
+        }
     }
+  return 0;
 }
 

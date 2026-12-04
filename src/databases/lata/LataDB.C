@@ -1327,7 +1327,7 @@ void LataDB::read_master_file(const char *prefix, const char *filename)
   if (is_fort21(filename))
     {
       path_prefix_ = "";
-      read_master_file_fort21(prefix,filename);
+      read_master_file_fort21(path_prefix_,filename);
       return;
     }
 

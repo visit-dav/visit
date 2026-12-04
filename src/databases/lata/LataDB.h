@@ -84,7 +84,7 @@ public:
   Type bloc_marker_type_;
 
   // Data is located at this offset in the file
-  Size_t file_offset_;
+  Size_t file_offset_, file_offset_x_,file_offset_y_, file_offset_z_ ;
 
   LataDBDataType() : msb_(UNKNOWN_MSB), type_(UNKNOWN_TYPE), array_index_(UNKNOWN_ARRAYINDEX),
     data_ordering_(UNKNOWN_ORDERING), fortran_bloc_markers_(UNKNOWN_MARKERS), bloc_marker_type_(UNKNOWN_TYPE),
