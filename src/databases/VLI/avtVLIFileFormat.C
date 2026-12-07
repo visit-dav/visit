@@ -28,6 +28,7 @@
 #include <InvalidVariableException.h>
 #include <InvalidDBTypeException.h>
 #include <DebugStream.h>
+#include <HostResolver.h>
 
 #include <avtParallel.h>
 #ifdef PARALLEL
@@ -68,18 +69,23 @@ using std::string;
 int AllocateSocket(std::string hostname, int port) {
   struct sockaddr_in sn;
   int s, bindStatus = -1;
-  struct hostent *he;
+  HostResolver hostInfo(hostname, AF_INET, SOCK_STREAM);
 
   bzero((char*)&sn, sizeof(sn));
   sn.sin_family = AF_INET;
   sn.sin_port = htons((short)port);
-  if ((s = socket(AF_INET, SOCK_STREAM, 0)) == -1) return -1;
-  if (!(he = gethostbyname(hostname.c_str()))) return -1;
+  if (!hostInfo.IsValid()) return -1;
+  if ((s = socket(AF_INET, SOCK_STREAM, 0)) == -1) {
+    return -1;
+  }
   bindStatus = bind(s, (struct sockaddr*)&sn, sizeof(sn));
   if(bindStatus == -1) {
-    sn.sin_addr = *(struct in_addr*)(he->h_addr_list[0]);
+    sn.sin_addr = ((struct sockaddr_in *)
+                   hostInfo.GetAddresses()->ai_addr)->sin_addr;
     bindStatus = bind(s, (struct sockaddr*)&sn, sizeof(sn));
-    if (bindStatus == -1) return -1;
+    if (bindStatus == -1) {
+      return -1;
+    }
   }
 
   return s;
@@ -99,13 +105,17 @@ int AcceptConnection(int s) {
 int RequestConnection(char *host, int port) {
   struct sockaddr_in sn;
   int s;
-  struct hostent *he;
+  HostResolver hostInfo(host, AF_INET, SOCK_STREAM);
 
-  if (!(he = gethostbyname(host))) return -1;   sn.sin_family = AF_INET;
+  if (!hostInfo.IsValid()) return -1;
+  sn = *(struct sockaddr_in *)hostInfo.GetAddresses()->ai_addr;
   sn.sin_port  = htons((short)port);
-  sn.sin_addr.s_addr = *(u_long*)(he->h_addr_list[0]);
-  if ((s = socket(AF_INET, SOCK_STREAM, 0)) == -1) return -1;
-  if (connect(s, (struct sockaddr*)&sn, sizeof(sn)) == -1) return -1;
+  if ((s = socket(AF_INET, SOCK_STREAM, 0)) == -1) {
+    return -1;
+  }
+  if (connect(s, (struct sockaddr*)&sn, sizeof(sn)) == -1) {
+    return -1;
+  }
   return s;
 }
 
@@ -509,8 +519,12 @@ void avtVLIFileFormat::startServers(void) {
                  << "communication servers now." << endl;
         char hn[255];
         gethostname(hn, 255u);
-        struct hostent *hostinfo = gethostbyname(hn);
-        strncpy(hn, hostinfo->h_name, 255);
+        HostResolver hostinfo(hn, AF_UNSPEC, 0, AI_CANONNAME);
+        if (hostinfo.IsValid()) {
+                if (hostinfo.GetCanonicalName() != NULL)
+                        strncpy(hn, hostinfo.GetCanonicalName(), 254);
+                hn[254] = '\0';
+        }
         ehostname[procNum] = std::string(hn);
         eport[procNum] = startCommServer(ehostname[procNum]);
         // Gather other engine hostnames and comm ports (on node 0 only)

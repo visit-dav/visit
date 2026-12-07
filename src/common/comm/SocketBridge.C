@@ -23,6 +23,7 @@
 
 #include <DebugStream.h>
 #include <CouldNotConnectException.h>
+#include <HostResolver.h>
 
 #include <errno.h>
 #include <stdio.h>
@@ -574,27 +575,13 @@ Accept(int listenSock, struct sockaddr_in sin)
 static int
 Connect(const char *host, int port)
 {
-#if defined(_WIN32)
-    // Create a copy of the hostent struct in case other WinSock
-    // functions want to modify it.
-    void *hostInfo = (void *)CopyHostent(gethostbyname(host));
-#else
-    void *hostInfo = (void *)gethostbyname(host);
-#endif
-
-    int                connectedSock;
-    struct hostent     *hp;
-    struct sockaddr_in server;
-
-    //
-    // Set up the structures for opening the sockets.
-    //
-    hp = (struct hostent *)hostInfo;
-    if (hp == NULL)
+    int connectedSock;
+    HostResolver hostInfo(host, AF_INET, SOCK_STREAM);
+    if(!hostInfo.IsValid())
         return -1;
-    memset(&server, 0, sizeof(server));
-    memcpy(&(server.sin_addr), hp->h_addr, hp->h_length);
-    server.sin_family = hp->h_addrtype;
+
+    struct sockaddr_in server =
+        *reinterpret_cast<struct sockaddr_in *>(hostInfo.GetAddresses()->ai_addr);
     server.sin_port = htons(port);
     
     // 
