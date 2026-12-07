@@ -160,9 +160,7 @@ void LataDB::read_master_file_fort21(const char *prefix, const char *filename0)
     {
       const std::string& geomname = a.first;
       std::vector<std::string> fields;
-      //fields= parser.getVarFieldNames(geomname);
       fields= parser.getFieldNames(geomname);
-      //auto index_t =parser.getTimesIndexStack(geomname);
       auto timesf=parser.getTimesStack(geomname);
       if (times.size()!=timesf.size()) std::cout<<geomname << " soucis " << times.size()<< "  " << timesf.size()<< std::endl;
       const ReaderFORT21::BasicMesh& mesh = (a.second);
@@ -196,12 +194,9 @@ void LataDB::read_master_file_fort21(const char *prefix, const char *filename0)
               if (fieldinfo.nb_parts()>1) som.nature_ = LataDBField::WALLSCALAR;
 
               som.nb_comp_=1;
-
             }
           else
             {
-
-              //  if (VarField&& (mesh.space_dim_==3)&&((fieldinfo.localisation_of_field()== ReaderFORT21::L_DUALX)||(fieldinfo.localisation_of_field()== ReaderFORT21::L_DUALY)|| (fieldinfo.localisation_of_field()== ReaderFORT21::L_DUALZ)))
               if (VarField&& (mesh.space_dim_==3)&&((fieldinfo.localisation_of_field()== ReaderFORT21::L_DUALZ)))
                 {
                   som.nb_comp_=3;

@@ -452,7 +452,6 @@ void ReaderFORT21::fix_bad_times()
       double t = getTimes()[i];
       if ((t==told)|| (t==0 && told>0.))
         {
-          //std::cout <<"t == told == " << t<<std::endl;
           repair=true;
           break;
         }
@@ -510,9 +509,7 @@ void ReaderFORT21::fix_bad_times()
             }
         }
       Times_glob_.erase(Times_glob_.begin()+i);
-      //auto save_offset = offset_a_time_[i];
       offset_a_time_.erase(offset_a_time_.begin()+i);
-      //offset_a_time_[i-1]=save_offset;
       fix_bad_times();
       return;
     }
@@ -707,13 +704,11 @@ template <typename _TYPE_> void ReaderFORT21::getValuesVarFieldOnIndex(const std
 {
   size_t ntimes = getTimesStack_float(name_stack,name_field).size();
 
-  //std::vector<float> values(ntimes);
   data.resize(ntimes);
 
   const ElementInfo& eleminfo = getElementInfo(name_stack);
   const FieldInfo& fieldinfo = getFieldInfo(eleminfo, name_field);
   bool VarField= !fieldinfo.is_const_in_time();
-  // int i=0;
   for (unsigned int local_index_time=0; local_index_time< ntimes; local_index_time++)
     {
       std::vector<_TYPE_> datap;
@@ -733,7 +728,6 @@ template <typename _TYPE_> void ReaderFORT21::getValuesVarFieldOnIndex(const std
               ss << "index out of bounds for "+ name_stack <<  " " << name_field  << " " << id_index << "/" << datap.size() << std::endl;
               throw std::invalid_argument(ss.str());
             }
-          //std::cerr<< "Celliiiii "<< cellId-1 << " / " << data.size()<<std::endl;
           data[local_index_time] = datap[id_index];
         }
     }
@@ -816,7 +810,6 @@ template <typename _TYPE_> void ReaderFORT21::getValuesVarField(const ElementInf
       std::string nn = name_field+"_layer"+std::to_string(p);
       file_pos_t fp2 = getOffsetVarField(eleminfo, getVarFieldInfo(eleminfo, nn),id_time_field) ;
       set_file_pos(myField.getFile(), fp2, SEEK_SET);
-      //std::cout<<p << " "<<(p-1)*fieldinfo.size()<< "iuuu  "<<data.data()[(p-1)*data.size()]<< std::endl;
       if (fread(data.data()+(p-1)*fieldinfo.size(), aSizeOfRecordLength, 1, myField.getFile()) != 1)
         throw std::invalid_argument("error reading2");
     }
@@ -824,7 +817,6 @@ template <typename _TYPE_> void ReaderFORT21::getValuesVarField(const ElementInf
 
 template <typename _TYPE_> void ReaderFORT21::getValuesField(const std::string& name_stack, const std::string& name_field, std::vector<_TYPE_>& data, const int& id_time_field) const
 {
-
   const ElementInfo& eleminfo = getElementInfo(name_stack);
 
   for (auto f = eleminfo.VarFields_.find(name_field); f != eleminfo.VarFields_.end(); f++)
@@ -832,10 +824,9 @@ template <typename _TYPE_> void ReaderFORT21::getValuesField(const std::string& 
       return getValuesVarField(eleminfo,f->second,name_field,data,id_time_field);
     }
 
-  //if (id_time_field!=0) throw std::invalid_argument("aie...");
   return getValuesConstField(name_stack,name_field,data);
-
 }
+
 int ReaderFORT21::getIndexFromTime(const std::string& name_stack, const double& t, const std::string& method) const
 {
   std::vector<double> times = getTimesStack(name_stack);
@@ -857,7 +848,6 @@ int ReaderFORT21::getIndexFromTime(const std::string& name_stack, const double& 
       assert(times[i]>=t);
       if (i>0)
         assert( times[i-1]<t);
-      //std::cout<<t<< " real time "<<times[i]<<std::endl;
       return i;
     }
   if (t == -1)
@@ -871,7 +861,6 @@ int ReaderFORT21::getIndexFromTime(const std::string& name_stack, const double& 
   assert(t>=times[i]);
   if (i<ntimes-1)
     assert( t<times[i+1]);
-  //std::cout<<t<< " real time "<<times[i]<<std::endl;
   return i;
 }
 
@@ -1303,14 +1292,6 @@ void ReaderFORT21::getInterpolatedValuesVarPos(const std::string& name_stack, co
   auto loc =getFieldInfo(name_stack, name_field).localisation_of_field();
   if  ((eleminfo.type_ == "AXIALRAV")|| (eleminfo.type_ == "WALAXRAV")|| (eleminfo.type_ == "FUELRAV"))
     {
-      if(0)
-        //if ((loc == ReaderFORT21::LocalisationField::L_GLOBAL))
-        {
-
-          data.resize(1);
-          data[0]=0.;
-          return;
-        }
       if ((loc == ReaderFORT21::LocalisationField::L_GLOBAL)|| (loc == ReaderFORT21::LocalisationField::L_ELEM)
           ||(loc == ReaderFORT21::LocalisationField::L_TRACE)|| (loc == ReaderFORT21::LocalisationField::L_TWALL))
         {
@@ -1324,7 +1305,6 @@ void ReaderFORT21::getInterpolatedValuesVarPos(const std::string& name_stack, co
           if (loc == ReaderFORT21::LocalisationField::L_ALTERNATE)
             {
               getValuesConstField(name_stack,  "EXCH_ZSW",  data) ;
-
             }
           else
             {
@@ -1334,7 +1314,6 @@ void ReaderFORT21::getInterpolatedValuesVarPos(const std::string& name_stack, co
     }
   else
     {
-
       int nbcell=1;
       if ((loc == ReaderFORT21::LocalisationField::L_GLOBAL)|| (loc == ReaderFORT21::LocalisationField::L_ELEM)
           ||(loc == ReaderFORT21::LocalisationField::L_TRACE)|| (loc == ReaderFORT21::LocalisationField::L_TWALL))
@@ -1474,7 +1453,6 @@ std::vector<std::string> ReaderFORT21::getValuesConstNames(const std::string& na
       TruncTailWS(resi,aNameSize);
       resi[aNameSize]='\0';
       res[i]=std::string(resi);
-      //resi.resize(strlen(resi.data()));
       free(resi);
     }
   free(res0);
@@ -1504,12 +1482,6 @@ template <typename _TYPE_> void ReaderFORT21::getValuesConstField(const std::str
     throw std::invalid_argument("nb_parts!=1 not implemented for const field "+ name_field);
   data.resize(fieldinfo.size_);
   file_pos_t fp = fieldinfo.offsets_.back();
-  /* int aSize = (myIsSimpleReal && aSizeOfReal == 4) ? 4 : 8;
-
-  if (aSize!=4) {
-      throw std::invalid_argument("not implemented");
-  }
-   */
   if (fieldinfo.type_of_field()== T_INT)
     {
       if(!std::is_same<_TYPE_, int>::value)
@@ -1545,9 +1517,7 @@ bool ReaderFORT21::readRecord()
 
   if (!readDescr())
     return false;
-  //  unsigned int nbVarias = 0;
   while (readVaria());
-  //  nbVarias++;
 
   return myStatus == Done;
 }
@@ -1624,16 +1594,11 @@ bool ReaderFORT21::readHeader()
   std::string aStr(aBuf);
 
   myIsC3 = ((find(aStr, "c3") >= 0)|| (find(aStr, "C3") >= 0));
-  //if (!myIsC3)
-  //  throw std::invalid_argument("ReaderFORT21 for c2 result not yet implemented");
   version_=aStr;
-  //std::cout<<"version:" <<version_<<"!"<<std::endl;
   // get title of calculation
   strncpy(aBuf, aData + 88, 80);
   TruncTailWS(aBuf, 80);
   title_=std::string(aBuf);
-  //std::cout<<"title:" <<title_<<"!"<<std::endl;
-
 
   // get time of calculation
   strncpy(aDate + 9, aData + 168, 8);
@@ -1681,7 +1646,6 @@ bool ReaderFORT21::readDescr()
   myField.clear();
 
   // skip DESSTACK blocks
-  // while(readDesStack(true))
   while (readDesStack(false))
     {
       // to do: exit from loop
@@ -1714,14 +1678,12 @@ bool ReaderFORT21::readVaria()
       myStatus = Fail;
       return false;
     }
-  // double aTime = *(double*) (myField.getData() + 8);
 
   const bool isBigEndian = IsBigEndian(myField.getPlatform()) ? true : false;
 
   tbuff aBuff;
   memcpy(&aBuff, myField.getData() + 8, 8);
   double aTime = ToReal(aBuff, 8, isBigEndian);
-  // int nb_fields_read_sa=nb_fields_read;
 
   // try first DESSTACK block to check if timestamp is not empty
   if (!myField.read(8))
@@ -1795,11 +1757,6 @@ bool ReaderFORT21::readDesStack(bool theSkip)
   std::transform(anAsciiName.begin(), anAsciiName.end(), anAsciiName.begin(), ::toupper);
   bool constPart = true;
 
-  /*    if (elements_list_.count(anAsciiName)==0)
-      {
-          elements_list_[anAsciiName]=ElementInfo();
-      }
-   */
   bool stack_var=false;
   if ((anAsciiName== "XUSER")|| (anAsciiName== "GLOBAL"))
     {
@@ -1838,16 +1795,6 @@ bool ReaderFORT21::readDesStack(bool theSkip)
   std::string aType(aTypeC);
   eleminfo.type_ = aType;
   eleminfo.stack_var_=stack_var;
-  /*
-    int aTypeId = 0;
-    hid_t aGrpId = getObjGrp( anAsciiName, aType );
-    if ( aGrpId <= 0 )
-      return false;
-   */
-  // numeration from one
-  // int aTimeStep =  myTimes.size() > 0 ? myTimes.size() : 1;
-
-  // open or craete group
 
   // get numbers of variables of each type among
   // pointers, integers, reals and characters
@@ -2023,7 +1970,6 @@ bool ReaderFORT21::readDesStack(bool theSkip)
                         {
                           fieldinfom.offsets_[sizeT-1]=(posdata);
                         }
-                      //std::cout<<aQName <<" iiii "<< Times_glob_.back()<<" "<<fieldinfom.times_.size()<<std::endl;
                     }
                   else
                     {
@@ -2094,7 +2040,6 @@ bool ReaderFORT21::Field::read(int theSize)
   myFPos += aSizeOfRecordLength;
 
   int aSize = ToInt(aBuff, aSizeOfRecordLength, isBigEndian);
-  // size_t aSize = ToInt( aBuff, mySizeOfRecordLength, myIsBigEndian );
   // additional safety control against garbage data,
   // if the size is known beforehand
   if ((theSize > 0 && aSize != theSize) || aSize < 0 || aSize > myMaxSizeInt)
@@ -2126,7 +2071,6 @@ bool ReaderFORT21::Field::read(int theSize)
 
   mySize = ToInt(aBuff, aSizeOfRecordLength, isBigEndian);
 
-  // fread(&mySize, mySizeOfLength, 1, myFile);
   // control check (hz may be should be removed)
   if (aSize != mySize)
     {
@@ -2134,7 +2078,6 @@ bool ReaderFORT21::Field::read(int theSize)
       mySize = 0;
       return false;
     }
-  // std::cout<<" OK "<<theSize<<std::endl;
   return true;
 }
 
@@ -2265,8 +2208,6 @@ ReaderFORT21::BasicMesh ReaderFORT21::getMeshStack_(const std::string& name_stac
         return mesh;
       std::vector<float> data;
       getValuesConstField(name_stack,  "ZV",  data) ;
-      // for (float x : data)
-      // std::cout<<"ZV " << x<<std::endl;
       std::vector<float>           gs,spf,zv;
       float gz;
       getValuesConstField(name_stack,  "GSREF",gs);
@@ -2303,7 +2244,6 @@ ReaderFORT21::BasicMesh ReaderFORT21::getMeshStack_(const std::string& name_stac
         {
           const double dx0 = std::sqrt(spf[ele] / 3.1415926f);
           const double dx1 = std::sqrt(spf[ele + 1] / 3.1415926f);
-          // std::cout << ele << " ZV " << ZV(ele) << " " << COSIN(ele) << " " << dx0 << " " << dx1 << std::endl;
           const double cos = std::max(std::min(double(gs[ele]/gz),1.),-1.);
           const double sin = std::sqrt(1. - cos * cos);
           //
@@ -2465,7 +2405,6 @@ ReaderFORT21::BasicMesh ReaderFORT21::getMeshStack_(const std::string& name_stac
           getValuesConstField(name_stack,  "IWHYD",  iwhyd);
           mesh=getMeshStack(namepere);
           auto save=mesh.connectivity_;
-          //std::cout<<namepere<<" iiii "<< iwhyd.size()<<std::endl;
           mesh.nb_elems_=int(iwhyd.size());
           int yy=-1;
           int i=0;
