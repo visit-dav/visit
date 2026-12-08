@@ -11,19 +11,21 @@ project(QT VERSION 6.4.2)
 set(visit_qt_root       ${visit_install_root}/qt/${QT_VERSION})
 set(visit_qt_qmake      ${visit_install_root}/qt/${QT_VERSION}/bin/qmake.exe)
 set(visit_qt_config_dir ${visit_qt_root}/lib/cmake/Qt${QT_VERSION_MAJOR})
+set(QT_PREBUILT FALSE)
 
 # has this already been built
 if(EXISTS ${visit_qt_root}/include/QtWidgets/qapplication.h AND
    EXISTS ${visit_qt_root}/lib/Qt6Widgets.lib)
-    if(BUILD_ALL OR ENABLE_QT)
+    if(ENABLE_QT)
         message(STATUS "QT already installed.")
     endif()
     set(QT_PREBUILT TRUE)
+    write_config_site(QT)
     return()
 endif()
 
 # if not requested, return
-if(NOT (BUILD_ALL OR ENABLE_QT))
+if(NOT ENABLE_QT)
     return()
 endif()
 
@@ -47,6 +49,8 @@ set(QTBASE_CMAKE_OPTIONS
     -DFEATURE_directwrite3:BOOL=OFF
     -DFEATURE_LTCG:BOOL=ON
     -DFEATURE_OPENSSL:BOOL=ON
+    -DFEATURE_openssl_linked:BOOL=ON
+    -DOPENSSL_USE_STATIC_LIBS:BOOL=ON
     -DFEATURE_sql:BOOL=OFF
     -DFEATURE_sql_db2:BOOL=OFF
     -DFEATURE_sql_ibase:BOOL=OFF
@@ -61,10 +65,10 @@ set(QTBASE_CMAKE_OPTIONS
     -DQT_BUILD_EXAMPLES_BY_DEFAULT:BOOL=OFF
     -DQT_BUILD_TESTS_BY_DEFAULT:BOOL=OFF)
 
-set(QT_DEPENDS)
-if(NOT OPENSSL_PREBUILT)
-    list(APPEND QT_DEPENDS OPENSSL)
-endif()
+visit_resolve_dependencies(
+    PACKAGE QT
+    DEPENDENCIES OPENSSL
+    OUT_VAR QT_DEPENDS)
 
 # Command to build qtbase
 ExternalProject_Add(QT
@@ -89,6 +93,8 @@ ExternalProject_Add(QTTOOLS
     DEPENDS           QT
     ${LOGGING_OPTIONS})
 
+write_config_site(QT)
+
 # build qtsvg
 ExternalProject_Add(QTSVG
     PREFIX            QT
@@ -99,4 +105,3 @@ ExternalProject_Add(QTSVG
     INSTALL_COMMAND   ${CMAKE_COMMAND} --install .
     DEPENDS           QT
     ${LOGGING_OPTIONS})
-

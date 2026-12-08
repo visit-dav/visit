@@ -5,19 +5,21 @@
 project(OPENEXR VERSION 3.3.4)
 
 set(visit_openexr_dir      ${visit_install_root}/openexr/${OPENEXR_VERSION})
+set(OPENEXR_PREBUILT FALSE)
 
 # has this already been built
 if(EXISTS ${visit_openexr_dir}/include/openexr.h AND
    EXISTS ${visit_openexr_dir}/lib/OpenEXR-3_3.lib)
-    if(BUILD_ALL OR ENABLE_OPENEXR)
+    if(ENABLE_OPENEXR)
        message(STATUS "OpenEXR already installed.")
     endif()
     set(OPENEXR_PREBUILT TRUE)
+    write_config_site(OPENEXR)
     return()
 endif()
 
 # if not requested, return
-if(NOT (BUILD_ALL OR ENABLE_OPENEXR))
+if(NOT ENABLE_OPENEXR)
     return()
 endif()
 
@@ -56,3 +58,4 @@ ExternalProject_Add(OPENEXR
     CMAKE_CACHE_ARGS ${OPENEXR_CMAKE_OPTIONS}
     ${LOGGING_OPTIONS})
 
+write_config_site(OPENEXR)

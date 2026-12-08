@@ -211,6 +211,90 @@ EOF
       return 1
     fi
     return 0;
+}
+
+function apply_vtk95_vtkopenfoamreader_patch
+{
+  # patch vtkOpenFOAMReader to correctly handle dynamic-meshes with
+  # inactive faces.
+   patch -p0 << \EOF
+--- IO/Geometry/vtkOpenFOAMReader.cxx	2025-06-23 12:12:36.000000000 -0700
++++ IO/Geometry/vtkOpenFOAMReader.cxx	2026-07-24 15:12:54.833824000 -0700
+@@ -6840,7 +6840,24 @@
+
+     // Store owner faces
+     this->FaceOwner = ownerDict.ReleasePtr<vtkDataArray>();
+-    const vtkIdType nFaces = this->FaceOwner->GetNumberOfTuples();
++    vtkIdType nFaces = this->FaceOwner->GetNumberOfTuples();
++
++    // Some dynamic meshes pad trailing inactive faces with -1 owner labels.
++    // Trim these entries the same way neighbour padding is handled below.
++    vtkIdType nActiveFaces = nFaces;
++    for (vtkIdType facei = 0; facei < nFaces; ++facei)
++    {
++      if (GetLabelValue(this->FaceOwner, facei, use64BitLabels) < 0)
++      {
++        nActiveFaces = facei;
++        break;
++      }
++    }
++    if (nActiveFaces < nFaces)
++    {
++      this->FaceOwner->SetNumberOfTuples(nActiveFaces);
++      nFaces = nActiveFaces;
++    }
+ 
+     // Check for max cell, check validity
+     for (vtkIdType facei = 0; facei < nFaces; ++facei)
+@@ -6912,27 +6929,26 @@
+ 
+     // Store neighbour faces
+     this->FaceNeigh = neighDict.ReleasePtr<vtkDataArray>();
+-    const vtkIdType nFaces = this->FaceOwner->GetNumberOfTuples();
++    vtkIdType nNeighbourFaces = this->FaceNeigh->GetNumberOfTuples();
+ 
+-    if (nFaces == this->FaceNeigh->GetNumberOfTuples())
++    // Some meshes pad trailing inactive entries in neighbour with -1 values.
++    // Trim these entries regardless of whether owner/neighbour lengths match.
++    vtkIdType nInternalFaces = nNeighbourFaces;
++    for (vtkIdType facei = 0; facei < nNeighbourFaces; ++facei)
+     {
+-      // Extremely old meshes had identical size for owner/neighbour and -1 padding
+-      vtkIdType nInternalFaces = 0;
+-      for (vtkIdType facei = 0; facei < nFaces; ++facei)
++      if (GetLabelValue(this->FaceNeigh, facei, use64BitLabels) < 0)
+       {
+-        if (GetLabelValue(this->FaceNeigh, facei, use64BitLabels) < 0)
+-        {
+-          break;
+-        }
+-        else
+-        {
+-          ++nInternalFaces;
+-        }
++        nInternalFaces = facei;
++        break;
+       }
+-      this->FaceNeigh->Resize(nInternalFaces);
++    }
++    if (nInternalFaces < nNeighbourFaces)
++    {
++      this->FaceNeigh->SetNumberOfTuples(nInternalFaces);
++      nNeighbourFaces = nInternalFaces;
+     }
+ 
+-    const vtkIdType nInternalFaces = this->FaceNeigh->GetNumberOfTuples();
++    nInternalFaces = this->FaceNeigh->GetNumberOfTuples();
+ 
+     // Check for max cell, check validity
+     for (vtkIdType facei = 0; facei < nInternalFaces; ++facei)
+EOF
+
+    if [[ $? != 0 ]] ; then
+      warn "vtk patch for vtkOpenFOAMReader.cxx failed."
+      return 1
+    fi
+    return 0;
 
 }
 
@@ -2185,6 +2269,69 @@ EOF
     return 0;
 }
 
+function apply_vtk95_vtk_macos_opengl_init_fix
+{
+    # https://gitlab.kitware.com/vtk/vtk/-/commit/c0e0f793e6adf740f5b1c91ac330afdbc2a03b72
+    # fix issue with opengl race condition
+    # From c0e0f793e6adf740f5b1c91ac330afdbc2a03b72 Mon Sep 17 00:00:00 2001
+    # From: qbisi <qbisicwate@gmail.com>
+    # Date: Wed, 2 Jul 2025 23:56:49 +0800
+    # Subject: [PATCH] Skip setting the opengl symbol loader for macOS
+    #
+    # We prefer to use the OpenGL functions provided by Qt.
+    # However, on macOS this approach can be problematic
+    # and may lead to race conditions.
+    # Therefore, it is reasonable to conditionally skip setting
+    # the OpenGL symbol loader on macOS and instead rely
+    # on vtkglad to locate the appropriate OpenGL implementation.
+
+    patch -p0 << \EOF
+    --- GUISupport/Qt/QVTKOpenGLNativeWidget.cxx
+    +++ GUISupport/Qt/QVTKOpenGLNativeWidget.cxx
+    @@ -218,6 +218,7 @@ void QVTKOpenGLNativeWidget::initializeGL()
+ 
+         if (!this->RenderWindow->GetInitialized())
+         {
+    +#if !defined(__APPLE__)
+           auto loadFunc = [](
+                             void* userData, const char* name) -> vtkOpenGLRenderWindow::VTKOpenGLAPIProc
+           {
+    @@ -231,6 +232,7 @@ void QVTKOpenGLNativeWidget::initializeGL()
+             return nullptr;
+           };
+           this->RenderWindow->SetOpenGLSymbolLoader(loadFunc, this->context());
+    +#endif
+           this->RenderWindow->vtkOpenGLRenderWindow::OpenGLInit();
+         }
+         auto ostate = this->RenderWindow->GetState();
+    --- GUISupport/Qt/QVTKOpenGLWindow.cxx
+    +++ GUISupport/Qt/QVTKOpenGLWindow.cxx
+    @@ -204,6 +204,7 @@ void QVTKOpenGLWindow::initializeGL()
+ 
+         if (!this->RenderWindow->GetInitialized())
+         {
+    +#if !defined(__APPLE__)
+           auto loadFunc = [](
+                             void* userData, const char* name) -> vtkOpenGLRenderWindow::VTKOpenGLAPIProc
+           {
+    @@ -217,6 +218,7 @@ void QVTKOpenGLWindow::initializeGL()
+             return nullptr;
+           };
+           this->RenderWindow->SetOpenGLSymbolLoader(loadFunc, this->context());
+    +#endif
+           this->RenderWindow->vtkOpenGLRenderWindow::OpenGLInit();
+         }
+         auto ostate = this->RenderWindow->GetState();
+EOF
+
+    if [[ $? != 0 ]] ; then
+      warn "vtk patch for macos opengl init bug."
+      return 1
+    fi
+    return 0;
+}
+
+
 function apply_vtk_patch
 {
     if [[ ${VTK_VERSION} == 9.5.0 ]] ; then
@@ -2199,6 +2346,11 @@ function apply_vtk_patch
         fi
 
         apply_vtk95_vtkdatawriter_patch
+        if [[ $? != 0 ]] ; then
+           return 1
+        fi
+
+        apply_vtk95_vtkopenfoamreader_patch
         if [[ $? != 0 ]] ; then
            return 1
         fi
@@ -2230,6 +2382,13 @@ function apply_vtk_patch
         if [[ $? != 0 ]] ; then
            return 1
         fi
+
+        # fix for macos init crash encountered on macos 27
+        apply_vtk95_vtk_macos_opengl_init_fix
+        if [[ $? != 0 ]] ; then
+           return 1
+        fi
+
     fi
 
     return 0

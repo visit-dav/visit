@@ -11,19 +11,21 @@ set(ICET_VERSION 77c708f9)
 set(visit_icet_root     ${visit_install_root}/icet/${ICET_VERSION})
 set(visit_icet_include  ${visit_icet_root}/include)
 set(visit_icet_library  ${visit_icet_root}/lib/IceTCore.lib)
+set(ICET_PREBUILT FALSE)
 
 # has this already been built
 if(EXISTS ${visit_icet_include}/IceT.h AND
    EXISTS ${visit_icet_library})
-    if(BUILD_ALL OR ENABLE_ICET)
+    if(ENABLE_ICET)
         message(STATUS "ICET already installed")
     endif()
     set(ICET_PREBUILT TRUE)
+    write_config_site(ICET)
     return()
 endif()
 
 # if not requested, return
-if(NOT (BUILD_ALL OR ENABLE_ICET))
+if(NOT ENABLE_ICET)
     return()
 endif()
 
@@ -45,3 +47,4 @@ ExternalProject_Add( ICET
     CMAKE_CACHE_ARGS ${ICET_CMAKE_OPTIONS}
     ${LOGGING_OPTIONS})
 
+write_config_site(ICET)

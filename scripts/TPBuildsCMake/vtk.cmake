@@ -7,19 +7,21 @@ project(VTK VERSION 9.5.0)
 set(visit_vtk_root ${visit_install_root}/vtk/${VTK_VERSION})
 set(visit_vtk_include_dir ${visit_vtk_root}/include/vtk-${VTK_VERSION_MAJOR}.${VTK_VERSION_MINOR})
 set(visit_vtk_library_dir ${visit_vtk_root}/lib)
+set(VTK_PREBUILT FALSE)
 
 # has this already been built
 if(EXISTS ${visit_vtk_include_dir}/vtkActor.h AND
    EXISTS ${visit_vtk_library_dir}/vtkCommonCore-${VTK_VERSION_MAJOR}.${VTK_VERSION_MINOR}.lib)
-    if(BUILD_ALL OR ENABLE_VTK)
+    if(ENABLE_VTK)
         message(STATUS "VTK already installed.")
     endif()
     set(VTK_PREBUILT TRUE)
+    write_config_site(VTK SETUPAPP)
     return()
 endif()
 
 # if not requested, return
-if(NOT (BUILD_ALL OR ENABLE_VTK))
+if(NOT ENABLE_VTK)
     return()
 endif()
 
@@ -61,15 +63,6 @@ set(VTK_CMAKE_OPTIONS
     -DVTK_MODULE_ENABLE_VTK_RenderingVolumeOpenGL2:STRING=YES
     -DVTK_MODULE_ENABLE_VTK_libxml2:STRING=YES
     -DCMAKE_INSTALL_PREFIX:PATH=${visit_vtk_root}
-    -DVTK_WRAP_PYTHON:BOOL=true
-    -DPython3_EXECUTABLE:FILEPATH=${visit_python_executable}
-    -DPython3_INCLUDE_DIR:PATH=${visit_python_include}
-    -DPython3_LIBRARY:FILEPATH=${visit_python_library}
-    -DVTK_MODULE_ENABLE_VTK_RenderingRayTracing:STRING=YES
-    -Dospray_DIR:PATH=${visit_ospray_config_dir}
-    -DVTK_MODULE_ENABLE_VTK_RenderingAnari:STRING=YES
-    -DVTK_MODULE_ENABLE_VTK_FiltersTexture:STRING=YES
-    -Danari_DIR:PATH=${visit_anari_config_dir}
     -DVTK_MODULE_USE_EXTERNAL_VTK_zlib:STRING=YES
     -DZLIB_BUILD_EXAMPLES:BOOL=OFF
     -DZLIB_INCLUDE_DIR:PATH=${visit_zlib_include}
@@ -79,40 +72,58 @@ set(VTK_CMAKE_OPTIONS
     -DTIFF_LIBRARY:PATH=${visit_tiff_library}
     -DVTK_MODULE_USE_EXTERNAL_VTK_jpeg:STRING=YES
     -DJPEG_INCLUDE_DIR:PATH=${visit_jpeg_include}
-    -DJPEG_LIBRARY:PATH=${visit_jpeg_library}
-    -DVTK_MODULE_ENABLE_VTK_GUISupportQt:STRING=YES
-    -DVTK_QT_VERSION:STRING=6
-    -DQt6_DIR:PATH=${visit_qt_config_dir})
+    -DJPEG_LIBRARY:PATH=${visit_jpeg_library})
 
-set(VTK_DEPENDS)
+set(VTK_REQUIRED_DEPENDENCIES ZLIB TIFF JPEG)
 
-if(NOT PYTHON_PREBUILT)
-    list(APPEND VTK_DEPENDS PYTHON)
+if(ENABLE_PYTHON)
+    list(APPEND VTK_CMAKE_OPTIONS
+         -DVTK_WRAP_PYTHON:BOOL=true
+         -DPython3_EXECUTABLE:FILEPATH=${visit_python_executable}
+         -DPython3_INCLUDE_DIR:PATH=${visit_python_include}
+         -DPython3_LIBRARY:FILEPATH=${visit_python_library})
+    list(APPEND VTK_REQUIRED_DEPENDENCIES PYTHON)
+else()
+    list(APPEND VTK_CMAKE_OPTIONS
+         -DVTK_WRAP_PYTHON:BOOL=false)
 endif()
 
-if(NOT OSPRAY_PREBUILT)
-    list(APPEND VTK_DEPENDS OSPRAY)
+if(ENABLE_QT)
+    list(APPEND VTK_CMAKE_OPTIONS
+         -DVTK_MODULE_ENABLE_VTK_GUISupportQt:STRING=YES
+         -DVTK_QT_VERSION:STRING=6
+         -DQt6_DIR:PATH=${visit_qt_config_dir})
+    list(APPEND VTK_REQUIRED_DEPENDENCIES QT)
+else()
+    list(APPEND VTK_CMAKE_OPTIONS
+         -DVTK_MODULE_ENABLE_VTK_GUISupportQt:STRING=NO)
 endif()
 
-if(NOT ANARI_PREBUILT)
-    list(APPEND VTK_DEPENDS ANARI)
+if(ENABLE_OSPRAY)
+    list(APPEND VTK_CMAKE_OPTIONS
+         -DVTK_MODULE_ENABLE_VTK_RenderingRayTracing:STRING=YES
+         -Dospray_DIR:PATH=${visit_ospray_config_dir})
+    list(APPEND VTK_REQUIRED_DEPENDENCIES OSPRAY)
+else()
+    list(APPEND VTK_CMAKE_OPTIONS
+         -DVTK_MODULE_ENABLE_VTK_RenderingRayTracing:STRING=NO)
 endif()
 
-if(NOT ZLIB_PREBUILT)
-    list(APPEND VTK_DEPENDS ZLIB)
+if(ENABLE_ANARI)
+    list(APPEND VTK_CMAKE_OPTIONS
+         -DVTK_MODULE_ENABLE_VTK_RenderingAnari:STRING=YES
+         -DVTK_MODULE_ENABLE_VTK_FiltersTexture:STRING=YES
+         -Danari_DIR:PATH=${visit_anari_config_dir})
+    list(APPEND VTK_REQUIRED_DEPENDENCIES ANARI)
+else()
+    list(APPEND VTK_CMAKE_OPTIONS
+         -DVTK_MODULE_ENABLE_VTK_RenderingAnari:STRING=NO)
 endif()
 
-if(NOT TIFF_PREBUILT)
-    list(APPEND VTK_DEPENDS TIFF)
-endif()
-
-if(NOT JPEG_PREBUILT)
-    list(APPEND VTK_DEPENDS JPEG)
-endif()
-
-if(NOT QT_PREBUILT)
-    list(APPEND VTK_DEPENDS QT)
-endif()
+visit_resolve_dependencies(
+    PACKAGE VTK
+    DEPENDENCIES ${VTK_REQUIRED_DEPENDENCIES}
+    OUT_VAR VTK_DEPENDS)
 
 set(VTK_ZIP_NAME "VTK-${VTK_VERSION}.tar.gz")
 
@@ -129,3 +140,4 @@ ExternalProject_Add(VTK
                                       -DPATCH_DIR:PATH=${visit_tp_patches}
                                       -P ${visit_tp_patches}/vtk-patch.cmake)
 
+write_config_site(VTK SETUPAPP)
