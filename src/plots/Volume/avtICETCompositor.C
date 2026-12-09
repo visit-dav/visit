@@ -151,6 +151,11 @@ avtICETCompositor::InitIceT(float depth)
 //  Programmer: Kevin Griffin
 //  Creation:   March 8, 2021
 //
+//  Modifications:
+//    Eric Brugger, Fri Dec  4 11:53:26 PST 2026
+//    I swapped the order of the ranks from lowest to highest to highest to
+//    lowest.
+//
 // ****************************************************************************
 
 void
@@ -167,12 +172,13 @@ avtICETCompositor::GetProcessRanks(float depth, const int mpiSize, IceTInt * con
         depthToRankMap.insert(std::pair<float,int>(allDepths[i], i));
     }
 
-    // Place process ranks in order from lowest depth to highest depth in output var
-    i = 0;
+    // Place process ranks in order from highest depth to lowest depth
+    // in output var.
+    i = mpiSize;
     for(auto it = depthToRankMap.begin(); it != depthToRankMap.end(); ++it)
     {
+        --i;
         rankOrder[i] = (*it).second;
-        ++i;
     }
 }
 
