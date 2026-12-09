@@ -103,7 +103,8 @@ public:
     L_ALTERNATE,
     L_DUALX,
     L_DUALY,
-    L_DUALZ
+    L_DUALZ,
+    L_VOLDEF
   };
 
 
@@ -289,6 +290,10 @@ public:
     {
       return localisation_of_field_;
     }
+    bool is_const_in_time() const
+    {
+      return const_in_time_;
+    }
 
   private:
     int size_;
@@ -298,6 +303,7 @@ public:
     std::vector<file_pos_t> offsets_;
     std::vector<float> times_;
     int nb_parts_;
+    bool const_in_time_;
   };
 
 private:
@@ -319,10 +325,12 @@ private:
   const ElementInfo& getElementInfo(const std::string& name_stack) const;
   const FieldInfo& getVarFieldInfo(const ElementInfo& eleminfo, const std::string& name_field) const;
   const FieldInfo& getConstFieldInfo(const ElementInfo& eleminfo, const std::string& name_field) const;
+  const FieldInfo& getFieldInfo(const ElementInfo& eleminfo, const std::string& name_field) const;
 
 public:
   const FieldInfo& getVarFieldInfo(const std::string& name_stack, const std::string& name_field) const;
   const FieldInfo& getConstFieldInfo(const std::string& name_stack, const std::string& name_field) const;
+  const FieldInfo& getFieldInfo(const std::string& name_stack, const std::string& name_field) const;
   std::vector<double> getTimes() const
   {
     return Times_glob_;
@@ -335,8 +343,10 @@ public:
   std::string getElementType(const std::string& name_stack) const;
   std::vector<std::string> getVarFieldNames(const std::string& name_stack) const;
   template <typename _TYPE_> void getValuesVarField(const std::string& name_stack, const std::string& name_field, std::vector<_TYPE_>& data, const int& id_time_field) const;
+  template <typename _TYPE_> void getValuesVarField(const ElementInfo& eleminfo, const FieldInfo& fieldinfo, const std::string& name_field, std::vector<_TYPE_>& data, const int& id_time_field) const;
   template <typename _TYPE_> void getValuesVarFieldOnIndex(const std::string& name_stack, const std::string& name_field, std::vector<_TYPE_>& data, const int& id_index) const;
   template <typename _TYPE_> void getInterpolatedValuesVarField(const std::string& name_stack, const std::string& name_field, std::vector<_TYPE_>& data, const int& global_id_time) const;
+  template <typename _TYPE_> void getValuesField(const std::string& name_stack, const std::string& name_field, std::vector<_TYPE_>& data, const int& id_time_field) const;
   void getInterpolatedValuesVarPos(const std::string& name_stack, const std::string& name_field, std::vector<float>& data) const;
   void getInterpolatedValuesVarPos(const std::string& name_stack, const std::string& name_field, std::vector<double>& data) const;
   template <typename _TYPE1_, typename _TYPE2_> void getPosAndValuesLine3d(const std::string& elem, const std::string& field, int dir, float x, float y,float z, const float& time,  std::vector<_TYPE1_>& pos, std::vector<_TYPE2_>& data) const;
@@ -349,9 +359,11 @@ public:
   std::vector<float> getPosFromIndex(const std::string& name_stack, const std::string& name_field, int index) const;
   int getIndexFromTime(const std::string& name_stack, const double& t, const std::string& method="") const;
 
-
+  file_pos_t getOffsetConstField(const std::string& name_stack, const std::string& name_field) const;
   file_pos_t getOffsetVarField(const std::string& name_stack, const std::string& name_field, const int& id_time_field) const;
+  file_pos_t getOffsetVarField(const ElementInfo& eleminfo, const FieldInfo& fieldinfo, const int& id_time_field) const;
   std::vector<std::string> getConstFieldNames(const std::string& name_stack) const;
+  std::vector<std::string> getFieldNames(const std::string& name_stack) const;
   std::vector<std::string> getValuesConstNames(const std::string& name_stack, const std::string& name_field) const;
   template <typename _TYPE_> void getValuesConstField(const std::string& name_stack, const std::string& name_field, std::vector<_TYPE_>& data) const;
   class BasicMesh
@@ -391,8 +403,11 @@ public:
     int nbnodes_;                    ///< Number of nodes
     int nodes_per_elem_;             ///< Number of nodes for a single element
     int nb_elems_;                   ///< Number of elements
+    int nx_,ny_,nz_;                 ///< Number of elements per direction (3D only)
+    bool cylindrical_;                ///< is the the mesh cylindrical
     std::vector<int> connectivity_;  ///< Nodal connectivity array
     std::vector<double> coords_;     ///< Coordinate array
+    std::vector<float> x_,y_,z_;     ///< Coordinate array for 3D structured
   };
   BasicMesh getMeshStack(const std::string& name_stack) const;
   bool is3D(const std::string& name_stack) const;
