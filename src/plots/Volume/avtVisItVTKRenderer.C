@@ -492,6 +492,10 @@ avtVisItVTKRenderer::UpdateRenderingState(vtkDataSet * in_ds,
                 m_opacityRange[1] = m_atts.GetOpacityVarMax();
         }
 
+        LOCAL_DEBUG << "dims : "
+                    << dims[0] << "  " << dims[1] << "  " << dims[2] << "  "
+                    << std::endl;
+
         LOCAL_DEBUG << "extent : "
                     << extent[0] << "  " << extent[1] << "  "
                     << extent[2] << "  " << extent[3] << "  "
@@ -548,9 +552,9 @@ avtVisItVTKRenderer::UpdateRenderingState(vtkDataSet * in_ds,
 
         // Determine the image size when the ghost zones are removed.
         int imgDims[3], imgExtent[3];
-        imgDims[0] = ix2 - ix1;
-        imgDims[1] = iy2 - iy1;
-        imgDims[2] = iz2 - iz1;
+        imgDims[0] = ix2 - ix1 + m_cellData;
+        imgDims[1] = iy2 - iy1 + m_cellData;
+        imgDims[2] = iz2 - iz1 + m_cellData;
         imgExtent[0] = 0; imgExtent[1] = imgDims[0] - 1;
         imgExtent[2] = 0; imgExtent[3] = imgDims[1] - 1;
         imgExtent[4] = 0; imgExtent[5] = imgDims[2] - 1;
@@ -562,6 +566,12 @@ avtVisItVTKRenderer::UpdateRenderingState(vtkDataSet * in_ds,
         imgBounds[3] = bounds[3] - ((dims[1] - m_cellData) - iy2) * spacingY;
         imgBounds[4] = bounds[4] + iz1 * spacingZ;
         imgBounds[5] = bounds[5] - ((dims[2] - m_cellData) - iz2) * spacingZ;
+
+	LOCAL_DEBUG << "realExtent : "
+                    << ix1 << "  " << ix2 << "  "
+                    << iy1 << "  " << iy2 << "  "
+                    << iz1 << "  " << iz2 << "  "
+                    << std::endl;
 
         LOCAL_DEBUG << "imgDims: "
                     << imgDims[0] << "  " << imgDims[1] << "  "
