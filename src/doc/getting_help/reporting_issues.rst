@@ -25,4 +25,13 @@ For these reasons, we urge users to please provide as much of the following info
 * Stack dumps if you are able to provide them.
 * Any other advanced features you have been using that may be contributing to the issue.
 
-Not all items above will be relevant in all circumstances so please use your best judgement.
+Not all items above will be relevant in all circumstances so users are asked to use their best judgement.
+
+One month to respond to inquiries
+"""""""""""""""""""""""""""""""""
+
+Finally, it is often the case that VisIt_ developers will need to make additional inquiries regarding a reported issue.
+In some cases, it may not be possible for VisIt_ developers to reproduce or otherwise make progress on a reported issue without a response to such inquires.
+In these cases, if a request for more information sits without a response for more than 1 month and progress is not possible without the requested information, VisIt_ developers may close the issue.
+In order to restart the dialog on such an issue, users are free to add a comment to a closed issue requesting it be re-opened provided the information the issue was waiting on is also included.
+
