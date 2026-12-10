@@ -47,6 +47,12 @@
 #   Added a test of combining opaque and transparent plots from
 #   multi_ucd3d.silo.
 #
+#   Kathleen Biagas, Tue Dec 8, 2026
+#   Added 'recovery' test for contant opacity (test 14a, 14b, 14c).
+#   The first is a default fully opaque plot, then semi-transparent, then
+#   fully opaque again. The fully opaque plots should render the same.
+#   In response to #21248.
+#
 # ----------------------------------------------------------------------------
 
 
@@ -165,12 +171,13 @@ SetPlotOptions(pcAtts)
 Test("transparency_13")
 
 # Test transparency with 3d multi block data
+# fully opaque, transparent, then fully opaque again to test recovery
 DeleteAllPlots()
 OpenDatabase(silo_data_path("multi_curv3d.silo"))
 
 AddPlot("Pseudocolor", "d")
-pcAtts.SetOpacityType(pcAtts.Constant)
-pcAtts.opacity = 0.25
+pcAtts.opacityType = pcAtts.Constant
+pcAtts.opacity = 1
 SetPlotOptions(pcAtts)
 DrawPlots()
 v =GetView3D()
@@ -192,7 +199,15 @@ v.axis3DScales = (1, 1, 1)
 v.shear = (0, 0, 1)
 v.windowValid = 1
 SetView3D(v)
-Test("transparency_14")
+Test("transparency_14a")
+pcAtts.opacity = 0.25
+SetPlotOptions(pcAtts)
+DrawPlots()
+Test("transparency_14b")
+pcAtts.opacity = 1
+SetPlotOptions(pcAtts)
+DrawPlots()
+Test("transparency_14c")
 
 DeleteAllPlots()
 
