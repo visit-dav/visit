@@ -40,6 +40,20 @@ if(visit_version STREQUAL "")
     message(FATAL_ERROR "VISIT_VERSION must specify a VisIt release version")
 endif()
 
+set(VISIT_TARBALL_DIR "" CACHE PATH
+    "Local directory containing third-party source tarballs")
+if(VISIT_TARBALL_DIR)
+    cmake_path(ABSOLUTE_PATH VISIT_TARBALL_DIR
+               BASE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+               NORMALIZE
+               OUTPUT_VARIABLE visit_tarball_dir)
+    if(NOT IS_DIRECTORY "${visit_tarball_dir}")
+        message(FATAL_ERROR
+                "VISIT_TARBALL_DIR is not a directory: ${visit_tarball_dir}")
+    endif()
+    message(STATUS "Using local third-party tarballs from ${visit_tarball_dir}")
+endif()
+
 
 
 # Library options
@@ -117,8 +131,12 @@ endif()
 include(ExternalProject)
 include(${CMAKE_CURRENT_LIST_DIR}/VisitDependency.cmake)
 
-set(visit_tp_url
-    "https://github.com/visit-dav/third-party/releases/download/v${visit_version}")
+if(visit_tarball_dir)
+    set(visit_tp_url "${visit_tarball_dir}")
+else()
+    set(visit_tp_url
+        "https://github.com/visit-dav/third-party/releases/download/v${visit_version}")
+endif()
 set(visit_tp_patches ${VISIT_BUILD_THIRDPARTY_SOURCE_DIR}/patches)
 
 set(visit_build_shared ON)
