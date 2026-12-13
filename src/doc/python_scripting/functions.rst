@@ -5228,8 +5228,10 @@ return type : CLI_return_t
 
 **Description:**
 
-    The HideActivePlots function tells the viewer to hide the active plots in
-    the active visualization window.
+    HideActivePlots toggles the visibility of each active plot in the active
+    visualization window. Visible plots become hidden and hidden plots become
+    visible. Calling the function twice with the same selection restores each
+    plot's original visibility.
 
 
 **Example:**
@@ -5242,7 +5244,8 @@ return type : CLI_return_t
   AddPlot("Mesh", "mesh1")
   DrawPlots()
   SetActivePlots(0)
-  HideActivePlots()
+  HideActivePlots()  # Hide the Pseudocolor plot.
+  HideActivePlots()  # Show it again.
   AddPlot("FilledBoundary", "mat1")
   DrawPlots()
 
