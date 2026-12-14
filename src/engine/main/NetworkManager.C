@@ -7394,13 +7394,12 @@ NetworkManager::RenderSetup(avtImageType imgT, int windowID, intVector& plotIds,
         // which we need to get from it's output are valid
         tact->SetUpActor();
 
-        // We just leave ordered compositing false since the alpha
-        // values left in the frame buffer are not correct with VTK9.
-#if 0
         renderState.orderComposite = viswin->GetOrderComposite() &&
                 tact->ComputeCompositingOrder(viswin->GetCamera(),
                     renderState.compositeOrder);
-#endif
+
+        debug5 << "NetworkManager::RenderSetup: orderComposite="
+               << renderState.orderComposite << endl;
     }
 
     // do all procs need the composited image
