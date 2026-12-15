@@ -605,7 +605,8 @@ avtVisItVTKRenderer::UpdateRenderingState(vtkDataSet * in_ds,
         // vtkVolumeProperties set to 'off'
 
         // Data size for the image data as either point or cell data.
-        vtkIdType dataSize = imgDims[0] * imgDims[1] * imgDims[2];
+        vtkIdType dataSize =
+            (imgDims[0]-m_cellData) * (imgDims[1]-m_cellData) * (imgDims[2]-m_cellData);
 
         // Allocate the new scalars
         vtkDataArray* scalars = vtkDataArray::CreateDataArray(VTK_FLOAT);
