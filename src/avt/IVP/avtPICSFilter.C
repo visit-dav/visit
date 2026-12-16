@@ -1393,6 +1393,7 @@ avtPICSFilter::Execute(void)
 
       while (1)
       {
+        // DOC_PATHLINE_TIME_PROGRESSION_BEGIN
         for (size_t i = 0; i < domainTimeIntervals.size(); i++)
         {
             icAlgo->Execute();
@@ -1411,6 +1412,7 @@ avtPICSFilter::Execute(void)
             }
         }
 
+        // DOC_PATHLINE_TIME_PROGRESSION_END
         if (ContinueExecute())
           icAlgo->ResetIntegralCurvesForContinueExecute();
         else
