@@ -82,6 +82,79 @@ must be met for termination. The options are:
 Maximum number of steps
     The maximum number of integration steps that will be allowed. 
 
+
+Pathlines for time-varying vector fields
+"""""""""""""""""""""""""""""""""""""""
+
+A *streamline* follows the vector field at a single simulation time. A
+*pathline* follows a particle through a time-dependent vector field: its
+position changes according to the velocity at the particle's location and
+current integration time. Pathlines therefore require multiple simulation
+time states with meaningful time values.
+
+To compute pathlines, add an **Integral Curve** operator to a vector plot and
+select **Pathlines** instead of **Streamlines** in the operator's
+**Appearance** tab. The **Source** tab determines the particle seed
+locations. The **Integration** tab controls direction, integrator, step size,
+tolerances, and termination; the **Appearance** tab also controls the
+coloring and rendered geometry. See :ref:`common ICS source`,
+:ref:`common ICS integration`, and :ref:`common ICS appearance` for
+shared settings.
+
+The principal pathline-specific controls and equivalent Python attributes
+of ``IntegralCurveAttributes`` are:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 35 38 27
+
+   * - GUI control
+     - Python attribute
+     - Meaning
+   * - Streamlines / Pathlines
+     - ``pathlines``
+     - Use evolving vector data instead of one time state.
+   * - Override starting time / Starting time
+     - ``pathlinesOverrideStartingTimeFlag``,
+       ``pathlinesOverrideStartingTime``
+     - Start at an explicit simulation time instead of the time slider's
+       current time.
+   * - Interpolation over time
+     - ``pathlinesCMFE``
+     - Choose ``CONN_CMFE`` for meshes whose connectivity is unchanged,
+       or ``POS_CMFE`` when mesh position or topology may change.
+
+For example, after adding the operator in the Python CLI::
+
+    ic = IntegralCurveAttributes()
+    ic.pathlines = 1
+    ic.pathlinesCMFE = ic.POS_CMFE
+    ic.pathlinesOverrideStartingTimeFlag = 1
+    ic.pathlinesOverrideStartingTime = 0.5
+    SetOperatorOptions(ic)
+
+At each integration step, VisIt locates the particle within the mesh and
+interpolates the vector field spatially. For ordinary VTK-based fields it
+also interpolates velocity linearly between neighboring saved time states.
+A numerical integrator advances each particle and VisIt loads subsequent
+time states as needed. The time-state spacing and integration step size
+are different: smaller integration steps do not reconstruct changes in
+velocity that were not saved by the simulation.
+
+The computed positions are assembled into curves, displayed as **Lines**,
+**Tubes**, or **Ribbons**. **Coloring** can show absolute or relative time,
+speed, distance, or other supported values. **Crop** limits the displayed
+portion of a computed curve (for example, to animate its growth); it is
+not a separate termination criterion.
+
+For implementation details, see the
+`time-dependent velocity interpolation
+<https://github.com/markcmiller86/visit/blob/develop/src/avt/IVP/avtIVPVTKTimeVaryingField.C#L254-L294>`_,
+`pathline time-state progression
+<https://github.com/markcmiller86/visit/blob/develop/src/avt/IVP/avtPICSFilter.C#L1394-L1418>`_,
+and `curve geometry construction
+<https://github.com/markcmiller86/visit/blob/develop/src/operators/IntegralCurve/avtIntegralCurveFilter.C#L2611-L2650>`_.
+
 Appearance
 ^^^^^^^^^^
 
