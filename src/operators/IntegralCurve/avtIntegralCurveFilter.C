@@ -2621,6 +2621,7 @@ avtIntegralCurveFilter::CreateIntegralCurveOutput(std::vector<avtIntegralCurve *
         debug5 << "::CreateIntegralCurveOutput " << ics.size() << endl;
     }
 
+    // DOC_PATHLINE_GEOMETRY_BEGIN
     //Make a polydata.
     vtkPoints      *points   = vtkPoints::New();
     vtkCellArray   *lines    = vtkCellArray::New();
@@ -2651,6 +2652,7 @@ avtIntegralCurveFilter::CreateIntegralCurveOutput(std::vector<avtIntegralCurve *
     scalars->Delete();
     tangents->Delete();
 
+    // DOC_PATHLINE_GEOMETRY_END
     // theta scalars
     if( displayGeometry == IntegralCurveAttributes::Ribbons )
     {
