@@ -84,7 +84,7 @@ Maximum number of steps
 
 
 Pathlines for time-varying vector fields
-"""""""""""""""""""""""""""""""""""""""
+""""""""""""""""""""""""""""""""""""""""
 
 A *streamline* follows the vector field at a single simulation time.
 A *pathline* follows a particle through a time-dependent vector field: its position changes according to the velocity at the particle's location and current integration time.
