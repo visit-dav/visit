@@ -101,7 +101,18 @@ The principal pathline-specific controls and equivalent Python attributes of ``I
    :header-rows: 1
    :widths: 35 38 27
 
-   * - GUI control      - Python attribute      - Meaning    * - Streamlines / Pathlines      - ``pathlines``      - Use evolving vector data instead of one time state.    * - Override starting time / Starting time      - ``pathlinesOverrideStartingTimeFlag``,        ``pathlinesOverrideStartingTime``      - Start at an explicit simulation time instead of the time slider's        current time.    * - Interpolation over time      - ``pathlinesCMFE``      - Choose ``CONN_CMFE`` for meshes whose connectivity is unchanged,        or ``POS_CMFE`` when mesh position or topology may change.
+   * - GUI control
+     - Python attribute
+     - Meaning
+   * - Streamlines / Pathlines
+     - ``pathlines``
+     - Use evolving vector data instead of one time state.
+   * - Override starting time / Starting time
+     - ``pathlinesOverrideStartingTimeFlag``, ``pathlinesOverrideStartingTime``
+     - Start at an explicit simulation time instead of the time slider's current time.
+   * - Interpolation over time
+     - ``pathlinesCMFE``
+     - Choose ``CONN_CMFE`` for static meshes, or ``POS_CMFE`` when mesh position or topology may change.
 
 For example, after adding the operator in the Python CLI::
 
