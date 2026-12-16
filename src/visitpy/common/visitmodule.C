@@ -1109,6 +1109,12 @@ void PickleInit()
 //    Chris Laganella, Mon Feb 14 14:37:24 EST 2022
 //    Support MultiLineString from DBOptionsAttributes
 //
+//    Justin Privitera, Mon Jul 20 16:40:22 PDT 2026
+//    Now accepts color-valued DB options from Python as a 3- or 4-element
+//    integer sequence. It interprets them as (r, g, b) or (r, g, b, a), 
+//    defaults alpha to 255 if omitted, and stores the result into 
+//    DBOptionsAttributes.
+//
 // ****************************************************************************
 bool
 FillDBOptionsFromDictionary(PyObject *obj, DBOptionsAttributes &opts)
@@ -1221,6 +1227,43 @@ FillDBOptionsFromDictionary(PyObject *obj, DBOptionsAttributes &opts)
             else
             {
                 sprintf(msg, "Expected string to set '%s'", name.c_str());
+                VisItErrorFunc(msg);
+                return false;
+            }
+            break;
+          case DBOptionsAttributes::Color:
+            if (PyTuple_Check(value) || PyList_Check(value))
+            {
+                Py_ssize_t nvals = PySequence_Size(value);
+                if(nvals == 3 || nvals == 4)
+                {
+                    int rgba[4] = {0, 0, 0, 255};
+                    for(Py_ssize_t i = 0; i < nvals; ++i)
+                    {
+                        PyObject *item = PySequence_GetItem(value, i);
+                        if(item == NULL || !PyInt_Check(item))
+                        {
+                            Py_XDECREF(item);
+                            sprintf(msg, "Expected integer entries to set color '%s'", name.c_str());
+                            VisItErrorFunc(msg);
+                            return false;
+                        }
+                        rgba[i] = PyInt_AS_LONG(item);
+                        Py_DECREF(item);
+                    }
+                    opts.SetColor(name, rgba[0], rgba[1], rgba[2], rgba[3]);
+                }
+                else
+                {
+                    sprintf(msg, "Expected a 3- or 4-component sequence to set color '%s'",
+                            name.c_str());
+                    VisItErrorFunc(msg);
+                    return false;
+                }
+            }
+            else
+            {
+                sprintf(msg, "Expected a sequence to set color '%s'", name.c_str());
                 VisItErrorFunc(msg);
                 return false;
             }
@@ -1350,6 +1393,13 @@ FillDBOptionsFromDictionary(PyObject *obj, DBOptionsAttributes &opts)
 //
 //    Kathleen Biagas, Tue Sept 13, 2022
 //    Support MultiLineString option type.
+// 
+//    Justin Privitera, Mon Jul 20 16:40:22 PDT 2026
+//    Now exports color-valued DB options back to Python as a 4-tuple
+//    (r, g, b, a).
+//
+//    Kathleen Biagas, Wed Sep 23, 2026
+//    For enums, check enumIndex is inside the range for accessing enumStrings.
 //
 // ****************************************************************************
 PyObject *
@@ -1379,26 +1429,47 @@ CreateDictionaryFromDBOptions(DBOptionsAttributes &opts)
           case DBOptionsAttributes::String:
             PyDict_SetItemString(dict,name,PyString_FromString(opts.GetString(name).c_str()));
             break;
+          case DBOptionsAttributes::Color:
+            {
+                int red, green, blue, alpha;
+                opts.GetColor(name, red, green, blue, alpha);
+                PyObject *tuple = Py_BuildValue("(iiii)",
+                                                red, green, blue, alpha);
+                PyDict_SetItemString(dict, name, tuple);
+                Py_DECREF(tuple);
+            }
+            break;
           case DBOptionsAttributes::MultiLineString:
             PyDict_SetItemString(dict,name,PyString_FromString(opts.GetMultiLineString(name).c_str()));
             break;
           case DBOptionsAttributes::Enum:
-            // If you modify this section, also check the Enum case in
-            // FillDBOptionsFromDictionary
-            int enumIndex = opts.GetEnum(name);
-            stringVector enumStrings = opts.GetEnumStrings(name);
-            std::string itemString(enumStrings[enumIndex]);
-            if (enumStrings.size() > 1)
             {
-                itemString += " # Options are: ";
-                for (size_t i = 0; i < enumStrings.size(); ++i)
+                // If you modify this section, also check the Enum case in
+                // FillDBOptionsFromDictionary
+                int enumIndex = opts.GetEnum(name);
+                stringVector enumStrings = opts.GetEnumStrings(name);
+                if (enumIndex >= 0 &&
+                    static_cast<size_t>(enumIndex) < enumStrings.size())
                 {
-                    itemString += enumStrings[i];
-                    if (i != enumStrings.size()-1)
-                        itemString += ", ";
+                    std::string itemString(enumStrings[enumIndex]);
+                    if (enumStrings.size() > 1)
+                    {
+                        itemString += " # Options are: ";
+                        for (size_t i = 0; i < enumStrings.size(); ++i)
+                        {
+                            itemString += enumStrings[i];
+                            if (i != enumStrings.size()-1)
+                                itemString += ", ";
+                        }
+                    }
+                    PyDict_SetItemString(
+                        dict, name, PyString_FromString(itemString.c_str()));
                 }
+                else
+                    PyDict_SetItemString(dict, name,
+                                         PyInt_FromLong(enumIndex));
             }
-            PyDict_SetItemString(dict,name,PyString_FromString(itemString.c_str()));
+            break;
         }
         delete[] name;
     }
@@ -17536,6 +17607,9 @@ ExecuteClientMethodHelper(Subject *subj, void *)
 //   fixes the problem of CLI not truly exiting when the GUI initiates the
 //   Quit.
 //
+//   Kathleen Biagas, Mon Sep 28 13:49:00 PDT 2026
+//   Acquire the Python interpreter lock before executing 'sys.exit(0)'.
+//
 // ****************************************************************************
 
 static void
@@ -17582,7 +17656,9 @@ ExecuteClientMethod(ClientMethod *method, bool onNewThread)
     }
     else if(method->GetMethodName() == "Quit")
     {
+        VISIT_PY_THREAD_LOCK_STATE threadState = VisItLockPythonInterpreter();
         PyRun_SimpleString("import sys; sys.exit(0)");
+        VisItUnlockPythonInterpreter(threadState);
     }
     else if(method->GetMethodName() == "MacroStart")
     {

@@ -34,6 +34,9 @@
 #   Utilize visit_import_third_party in order to get a single adios2 target
 #   that includes all the relevant libraries.
 #
+#   Vicente Adolfo Bolea Sanchez, Tue Dec  8 2026
+#   Do not link adios2_enet with ADIOS2 2.13 and newer, it was removed.
+#
 #****************************************************************************/
 
 # Uses the ADIOS2_DIR hint from the config-site .cmake file
@@ -66,9 +69,12 @@ if(VISIT_ADIOS2_DIR)
 
     if(NOT WIN32)
         list(APPEND adios2_libs
-             adios2_enet
              adios2_evpath
              adios2_perfstubs)
+        # adios2_enet was removed in ADIOS2 2.13
+        if(ADIOS2_VERSION VERSION_LESS 2.13)
+            list(APPEND adios2_libs adios2_enet)
+        endif()
     endif()
 
     if(VISIT_PARALLEL)

@@ -25,9 +25,17 @@
 
 #ifdef HAVE_ANARI
     #include <AnariRenderingWidget.h>
+    #include <AnariDeviceInfoAttributes.h>
+    #include <EngineList.h>
+    #include <MapNode.h>
+    #include <XMLNode.h>
 #endif
 
 #include <DebugStream.h>
+
+#ifdef HAVE_ANARI
+const std::string QvisRenderingWindow::ANARI_REQUESTOR = "surface";
+#endif
 
 // ****************************************************************************
 // Method: QvisRenderingWindow::QvisRenderingWindow
@@ -77,6 +85,11 @@ QvisRenderingWindow::QvisRenderingWindow(const QString &caption,
 {
     renderAtts = 0;
     windowInfo = 0;
+#ifdef HAVE_ANARI
+    anariDeviceInfo = 0;
+    engineList = 0;
+    anariRenderingWidget = 0;
+#endif
     lastAA = 0;
 
     stereoType = 0;
@@ -114,6 +127,10 @@ QvisRenderingWindow::~QvisRenderingWindow()
 
     if(windowInfo)
         windowInfo->Detach(this);
+#ifdef HAVE_ANARI
+    if(engineList)
+        engineList->Detach(this);
+#endif
 }
 
 
@@ -168,6 +185,9 @@ QvisRenderingWindow::~QvisRenderingWindow()
 //   Kathleen Biagas, Thu Oct 15, 2025
 //   Removed remnant of widgets associated with objectRepresentation.
 //
+//   Kathleen Biagas, Tue Nov 17, 2026
+//   Moved the antialiasing controls to their own page.
+//
 // ****************************************************************************
 
 QWidget *
@@ -176,191 +196,6 @@ QvisRenderingWindow::CreateBasicPage()
     QWidget *basicOptions = new QWidget(central);
     QVBoxLayout *basicLayout = new QVBoxLayout(basicOptions);
     basicLayout->setContentsMargins(10,10,10,10);
-
-    //
-    // Create the antialiasing widgets.
-    //
-    QGroupBox *aaGroup = new QGroupBox(tr("Antialiasing"));
-    aaGroup->setCheckable(false);
-    basicLayout->addWidget(aaGroup);
-
-    QGridLayout *aaLayout = new QGridLayout();
-    aaLayout->setContentsMargins(10,10,10,10);
-    aaGroup->setLayout(aaLayout);
-
-    int aaRow= 0;
-    antialiasingMode = new QButtonGroup(basicOptions);
-    connect(antialiasingMode, SIGNAL(idClicked(int)),
-            this, SLOT(antialiasingChanged(int)));
-
-    QRadioButton *aaNone = new QRadioButton(tr("None"), basicOptions);
-    antialiasingMode->addButton(aaNone, 0);
-    aaLayout->addWidget(aaNone, aaRow, 0);
-    QRadioButton *aaMSAA = new QRadioButton(tr("MSAA"), basicOptions);
-    antialiasingMode->addButton(aaMSAA, 1);
-    aaLayout->addWidget(aaMSAA, aaRow, 1);
-    QRadioButton *aaFXAA = new QRadioButton(tr("FXAA"), basicOptions);
-    antialiasingMode->addButton(aaFXAA, 2);
-    aaLayout->addWidget(aaFXAA, aaRow, 2);
-    aaRow++;
-
-    // MSAA options
-
-    msaaSamplesLabel = new QLabel(tr("Number of MSAA samples"));
-    msaaSamplesLabel->setEnabled(false);
-    aaLayout->addWidget(msaaSamplesLabel, aaRow, 0);
-
-    msaaSamples = new QSpinBox();
-    msaaSamples->setKeyboardTracking(false);
-    msaaSamples->setMinimum(2);
-    msaaSamples->setMaximum(8);
-    msaaSamples->setValue(4);
-    msaaSamples->setSingleStep(2);
-    msaaSamples->setEnabled(false);
-    aaLayout->addWidget(msaaSamples, aaRow, 1);
-    connect(msaaSamples, SIGNAL(valueChanged(int)),
-            this, SLOT(msaaSamplesChanged(int)));
-    aaRow++;
-
-    // FXAA options
-    QFormLayout *fxaaLeftLayout = new QFormLayout();
-    aaLayout->addLayout(fxaaLeftLayout, aaRow,0, 1, 2);
-    QFormLayout *fxaaRightLayout = new QFormLayout();
-    aaLayout->addLayout(fxaaRightLayout, aaRow, 2, 1, 2);
-
-    // RelativeConstrastThreshold default values and custom value widget
-    QDoubleValidator *dvfxaa = new QDoubleValidator(0.f,1.f, 5);
-
-    fxaaRCTLabel = new QLabel(tr("Relative contrast threshold"));
-    fxaaRCTLabel->setToolTip(
-        tr("Threshold for applying FXAA to a pixel, relative to the maximum luminosity of its 4 immediate neighbors\n"
-           "The luminosity of the current pixel and it's NSWE neighbors is computed. The maximum luminosity and luminosity range (contrast) of all 5 pixels is found. If the contrast is less than RelativeContrastThreshold * maxLum, the pixel is not considered aliased and will not be affected by FXAA.\n"));
-    fxaaRCT = new QComboBox();
-    fxaaRCT->addItem("Too little", 0.3333);
-    fxaaRCT->addItem("Low quality", 0.25);
-    fxaaRCT->addItem("High quality", 0.125);
-    fxaaRCT->addItem("Overkill", 0.0625);
-    fxaaRCT->addItem("Custom", 0.125);
-    fxaaRCT->setCurrentIndex(2);
-    connect(fxaaRCT, SIGNAL(currentIndexChanged(int)),
-            this, SLOT(fxaaRCTChanged(int)));
-    fxaaLeftLayout->addRow(fxaaRCTLabel, fxaaRCT);
-
-    fxaaRCTCustomLabel = new QLabel(tr("Custom RCT value"));
-    fxaaRCTCustom = new QLineEdit("0.0625");
-    fxaaRCTCustom->setValidator(dvfxaa);
-    connect(fxaaRCTCustom, SIGNAL(editingFinished()),
-            this, SLOT(fxaaRCTCustomChanged()));
-    fxaaLeftLayout->addRow(fxaaRCTCustomLabel, fxaaRCTCustom);
-
-    // HardConstrastThreshold default values and custom value widgets
-    fxaaHCTLabel = new QLabel(tr("Hard contrast threshold"));
-    fxaaHCTLabel->setToolTip(
-        tr("Similar to RelativeContrastThreshold, but not scaled by the maximum luminosity.\n"
-           "If the contrast of the current pixel and it's 4 immediate NSWE neighbors is less than HardContrastThreshold, the pixel is not considered aliased and will not be affected by FXAA.\n"));
-    fxaaHCT = new QComboBox();
-    fxaaHCT->addItem("VisibleLimit", 0.03125);
-    fxaaHCT->addItem("HigherQuality", 0.0625);
-    fxaaHCT->addItem("UpperLimit", 0.08333);
-    fxaaHCT->addItem("Custom", 0.0625);
-    fxaaHCT->setCurrentIndex(1);
-    connect(fxaaHCT, SIGNAL(currentIndexChanged(int)),
-            this, SLOT(fxaaHCTChanged(int)));
-    fxaaRightLayout->addRow(fxaaHCTLabel, fxaaHCT);
-
-    fxaaHCTCustomLabel = new QLabel(tr("Custom HCT value"));
-    fxaaHCTCustom = new QLineEdit("0.0625");
-    fxaaHCTCustom->setValidator(dvfxaa);
-    connect(fxaaHCTCustom, SIGNAL(editingFinished()),
-            this, SLOT(fxaaHCTCustomChanged()));
-    fxaaRightLayout->addRow(fxaaHCTCustomLabel, fxaaHCTCustom);
-
-    // SubpixelBlendLimit default values and custom value widgets
-    fxaaSBLLabel = new QLabel(tr("Subpixel blend limit"));
-    fxaaSBLLabel->setToolTip(
-        tr("Subpixel aliasing is corrected by applying a lowpass filter\n"
-           "to the current pixel. This is implemented by blending an\n"
-           "average of the 3x3 neighborhood around the pixel into the\n"
-           "final result. The amount of blending is determined by\n"
-           "comparing the detected amount of subpixel aliasing to the\n"
-           "total contrasting of the CNSWE pixels:\n"
-           "SubpixelBlending = abs(lumC - lumAveNSWE) / (lumMaxCNSWE - lumMinCNSWE)\n"
-           "This parameter sets an upper limit to the amount of subpixel\n"
-           "blending to prevent the image from simply getting blurred.\n"));
-    fxaaSBL = new QComboBox();
-    fxaaSBL->addItem("Low", 0.5);
-    fxaaSBL->addItem("Medium", 0.75);
-    fxaaSBL->addItem("High", 0.875);
-    fxaaSBL->addItem("Maximum", 1.0);
-    fxaaSBL->addItem("Custom", 0.75);
-    fxaaSBL->setCurrentIndex(1);
-    connect(fxaaSBL, SIGNAL(currentIndexChanged(int)),
-            this, SLOT(fxaaSBLChanged(int)));
-    fxaaLeftLayout->addRow(fxaaSBLLabel, fxaaSBL);
-
-    fxaaSBLCustomLabel = new QLabel(tr("Custom SBL value"));
-    fxaaSBLCustom = new QLineEdit("0.75");
-    fxaaSBLCustom->setValidator(dvfxaa);
-    connect(fxaaSBLCustom, SIGNAL(editingFinished()),
-            this, SLOT(fxaaSBLCustomChanged()));
-    fxaaLeftLayout->addRow(fxaaSBLCustomLabel, fxaaSBLCustom);
-
-    // SubpixelContrastThreshold default values and custom value widgets
-    fxaaSCTLabel = new QLabel(tr("Subpixel contrast threshold"));
-    fxaaSCTLabel->setToolTip(
-        tr("Minimum amount of subpixel aliasing required for subpixel\n"
-           "antialiasing to be applied.\n"
-           "If SubpixelBlending is less than this threshold,\n"
-           "no lowpass blending will occur.\n"));
-    fxaaSCT = new QComboBox();
-    fxaaSCT->addItem("Low", 0.5);
-    fxaaSCT->addItem("Medium", 0.75);
-    fxaaSCT->addItem("High", 0.875);
-    fxaaSCT->addItem("Maximum", 1.0);
-    fxaaSCT->addItem("Custom", 0.75);
-    fxaaSCT->setCurrentIndex(1);
-    connect(fxaaSCT, SIGNAL(currentIndexChanged(int)),
-            this, SLOT(fxaaSCTChanged(int)));
-    fxaaRightLayout->addRow(fxaaSCTLabel, fxaaSCT);
-
-    fxaaSCTCustomLabel = new QLabel(tr("Custom SCT value"));
-    fxaaSCTCustom = new QLineEdit("0.75");
-    fxaaSCTCustom->setValidator(dvfxaa);
-    connect(fxaaSCTCustom, SIGNAL(editingFinished()),
-            this, SLOT(fxaaSCTCustomChanged()));
-    fxaaRightLayout->addRow(fxaaSCTCustomLabel, fxaaSCTCustom);
-
-    // UseHighQualityEndpoint default values and custom value widgets
-    fxaaHQE = new QCheckBox(tr("Use high quality endpoints"));
-    fxaaHQE->setCheckState(Qt::Checked);
-    fxaaHQE->setToolTip(
-        tr("Use an improved edge endpoint detection algorithm.\n"
-            "If true, a modified edge endpoint detection algorithm is used\n"
-            "that requires more texture lookups, but will properly detect\n"
-            "aliased single-pixel lines.\n"
-            "If false, the edge endpoint algorithm proposed by NVIDIA will\n"
-            "be used. This algorithm is faster (fewer lookups), but will \n"
-            "fail to detect endpoints of single pixel edge steps.\n"));
-    connect(fxaaHQE, SIGNAL(toggled(bool)),
-            this, SLOT(fxaaHQEToggled(bool)));
-    fxaaLeftLayout->addRow(fxaaHQE);
-
-    // EndpointSearchIterations default values and custom value widgets
-    fxaaESILabel = new QLabel(tr("Endpoint search iterations"));
-    fxaaESILabel->setToolTip(
-        tr("Set the number of iterations for the endpoint search algorithm.\n"
-           "Increasing this value will increase runtime, but also properly\n"
-           "detect longer edges. The current implementation steps one pixel\n"
-           "in both the positive and negative directions per iteration.\n"
-           "The default value is 12, which will resolve endpoints of\n"
-           "edges < 25 pixels long (2 * 12 + 1).\n"));
-
-    QIntValidator *ivfxaa = new QIntValidator(0,10000);
-    fxaaESI = new QLineEdit("12");
-    fxaaESI->setValidator(ivfxaa);
-    connect(fxaaESI, SIGNAL(editingFinished()),
-            this, SLOT(fxaaESIChanged()));
-    fxaaRightLayout->addRow(fxaaESILabel, fxaaESI);
 
     //
     // Create the depthPeeling widgets.
@@ -572,6 +407,212 @@ QvisRenderingWindow::CreateBasicPage()
 }
 
 // ****************************************************************************
+// Method: QvisRenderingWindow::CreateAntialiasingPage
+//
+// Purpose:
+//   Creates the widgets on the antialiasing page.
+//
+// ****************************************************************************
+
+QWidget *
+QvisRenderingWindow::CreateAntialiasingPage()
+{
+    QWidget *antialiasingOptions = new QWidget(central);
+    QVBoxLayout *antialiasingLayout = new QVBoxLayout(antialiasingOptions);
+    antialiasingLayout->setContentsMargins(10,10,10,10);
+
+    //
+    // Create the antialiasing widgets.
+    //
+    QGroupBox *aaGroup = new QGroupBox(tr("Antialiasing"), antialiasingOptions);
+    aaGroup->setCheckable(false);
+    antialiasingLayout->addWidget(aaGroup);
+
+    QGridLayout *aaLayout = new QGridLayout();
+    aaLayout->setContentsMargins(10,10,10,10);
+    aaGroup->setLayout(aaLayout);
+
+    int aaRow= 0;
+    antialiasingMode = new QButtonGroup(antialiasingOptions);
+    connect(antialiasingMode, SIGNAL(idClicked(int)),
+            this, SLOT(antialiasingChanged(int)));
+
+    QRadioButton *aaNone = new QRadioButton(tr("None"), antialiasingOptions);
+    antialiasingMode->addButton(aaNone, 0);
+    aaLayout->addWidget(aaNone, aaRow, 0);
+    QRadioButton *aaMSAA = new QRadioButton(tr("MSAA"), antialiasingOptions);
+    antialiasingMode->addButton(aaMSAA, 1);
+    aaLayout->addWidget(aaMSAA, aaRow, 1);
+    QRadioButton *aaFXAA = new QRadioButton(tr("FXAA"), antialiasingOptions);
+    antialiasingMode->addButton(aaFXAA, 2);
+    aaLayout->addWidget(aaFXAA, aaRow, 2);
+    aaRow++;
+
+    // MSAA options
+
+    msaaSamplesLabel = new QLabel(tr("Number of MSAA samples"));
+    msaaSamplesLabel->setEnabled(false);
+    aaLayout->addWidget(msaaSamplesLabel, aaRow, 0);
+
+    msaaSamples = new QSpinBox();
+    msaaSamples->setKeyboardTracking(false);
+    msaaSamples->setMinimum(2);
+    msaaSamples->setMaximum(8);
+    msaaSamples->setValue(4);
+    msaaSamples->setSingleStep(2);
+    msaaSamples->setEnabled(false);
+    aaLayout->addWidget(msaaSamples, aaRow, 1);
+    connect(msaaSamples, SIGNAL(valueChanged(int)),
+            this, SLOT(msaaSamplesChanged(int)));
+    aaRow++;
+
+    // FXAA options
+    QFormLayout *fxaaLeftLayout = new QFormLayout();
+    aaLayout->addLayout(fxaaLeftLayout, aaRow,0, 1, 2);
+    QFormLayout *fxaaRightLayout = new QFormLayout();
+    aaLayout->addLayout(fxaaRightLayout, aaRow, 2, 1, 2);
+
+    // RelativeConstrastThreshold default values and custom value widget
+    QDoubleValidator *dvfxaa = new QDoubleValidator(0.f,1.f, 5);
+
+    fxaaRCTLabel = new QLabel(tr("Relative contrast threshold"));
+    fxaaRCTLabel->setToolTip(
+        tr("Threshold for applying FXAA to a pixel, relative to the maximum luminosity of its 4 immediate neighbors\n"
+           "The luminosity of the current pixel and it's NSWE neighbors is computed. The maximum luminosity and luminosity range (contrast) of all 5 pixels is found. If the contrast is less than RelativeContrastThreshold * maxLum, the pixel is not considered aliased and will not be affected by FXAA.\n"));
+    fxaaRCT = new QComboBox();
+    fxaaRCT->addItem("Too little", 0.3333);
+    fxaaRCT->addItem("Low quality", 0.25);
+    fxaaRCT->addItem("High quality", 0.125);
+    fxaaRCT->addItem("Overkill", 0.0625);
+    fxaaRCT->addItem("Custom", 0.125);
+    fxaaRCT->setCurrentIndex(2);
+    connect(fxaaRCT, SIGNAL(currentIndexChanged(int)),
+            this, SLOT(fxaaRCTChanged(int)));
+    fxaaLeftLayout->addRow(fxaaRCTLabel, fxaaRCT);
+
+    fxaaRCTCustomLabel = new QLabel(tr("Custom RCT value"));
+    fxaaRCTCustom = new QLineEdit("0.0625");
+    fxaaRCTCustom->setValidator(dvfxaa);
+    connect(fxaaRCTCustom, SIGNAL(editingFinished()),
+            this, SLOT(fxaaRCTCustomChanged()));
+    fxaaLeftLayout->addRow(fxaaRCTCustomLabel, fxaaRCTCustom);
+
+    // HardConstrastThreshold default values and custom value widgets
+    fxaaHCTLabel = new QLabel(tr("Hard contrast threshold"));
+    fxaaHCTLabel->setToolTip(
+        tr("Similar to RelativeContrastThreshold, but not scaled by the maximum luminosity.\n"
+           "If the contrast of the current pixel and it's 4 immediate NSWE neighbors is less than HardContrastThreshold, the pixel is not considered aliased and will not be affected by FXAA.\n"));
+    fxaaHCT = new QComboBox();
+    fxaaHCT->addItem("VisibleLimit", 0.03125);
+    fxaaHCT->addItem("HigherQuality", 0.0625);
+    fxaaHCT->addItem("UpperLimit", 0.08333);
+    fxaaHCT->addItem("Custom", 0.0625);
+    fxaaHCT->setCurrentIndex(1);
+    connect(fxaaHCT, SIGNAL(currentIndexChanged(int)),
+            this, SLOT(fxaaHCTChanged(int)));
+    fxaaRightLayout->addRow(fxaaHCTLabel, fxaaHCT);
+
+    fxaaHCTCustomLabel = new QLabel(tr("Custom HCT value"));
+    fxaaHCTCustom = new QLineEdit("0.0625");
+    fxaaHCTCustom->setValidator(dvfxaa);
+    connect(fxaaHCTCustom, SIGNAL(editingFinished()),
+            this, SLOT(fxaaHCTCustomChanged()));
+    fxaaRightLayout->addRow(fxaaHCTCustomLabel, fxaaHCTCustom);
+
+    // SubpixelBlendLimit default values and custom value widgets
+    fxaaSBLLabel = new QLabel(tr("Subpixel blend limit"));
+    fxaaSBLLabel->setToolTip(
+        tr("Subpixel aliasing is corrected by applying a lowpass filter\n"
+           "to the current pixel. This is implemented by blending an\n"
+           "average of the 3x3 neighborhood around the pixel into the\n"
+           "final result. The amount of blending is determined by\n"
+           "comparing the detected amount of subpixel aliasing to the\n"
+           "total contrasting of the CNSWE pixels:\n"
+           "SubpixelBlending = abs(lumC - lumAveNSWE) / (lumMaxCNSWE - lumMinCNSWE)\n"
+           "This parameter sets an upper limit to the amount of subpixel\n"
+           "blending to prevent the image from simply getting blurred.\n"));
+    fxaaSBL = new QComboBox();
+    fxaaSBL->addItem("Low", 0.5);
+    fxaaSBL->addItem("Medium", 0.75);
+    fxaaSBL->addItem("High", 0.875);
+    fxaaSBL->addItem("Maximum", 1.0);
+    fxaaSBL->addItem("Custom", 0.75);
+    fxaaSBL->setCurrentIndex(1);
+    connect(fxaaSBL, SIGNAL(currentIndexChanged(int)),
+            this, SLOT(fxaaSBLChanged(int)));
+    fxaaLeftLayout->addRow(fxaaSBLLabel, fxaaSBL);
+
+    fxaaSBLCustomLabel = new QLabel(tr("Custom SBL value"));
+    fxaaSBLCustom = new QLineEdit("0.75");
+    fxaaSBLCustom->setValidator(dvfxaa);
+    connect(fxaaSBLCustom, SIGNAL(editingFinished()),
+            this, SLOT(fxaaSBLCustomChanged()));
+    fxaaLeftLayout->addRow(fxaaSBLCustomLabel, fxaaSBLCustom);
+
+    // SubpixelContrastThreshold default values and custom value widgets
+    fxaaSCTLabel = new QLabel(tr("Subpixel contrast threshold"));
+    fxaaSCTLabel->setToolTip(
+        tr("Minimum amount of subpixel aliasing required for subpixel\n"
+           "antialiasing to be applied.\n"
+           "If SubpixelBlending is less than this threshold,\n"
+           "no lowpass blending will occur.\n"));
+    fxaaSCT = new QComboBox();
+    fxaaSCT->addItem("Low", 0.5);
+    fxaaSCT->addItem("Medium", 0.75);
+    fxaaSCT->addItem("High", 0.875);
+    fxaaSCT->addItem("Maximum", 1.0);
+    fxaaSCT->addItem("Custom", 0.75);
+    fxaaSCT->setCurrentIndex(1);
+    connect(fxaaSCT, SIGNAL(currentIndexChanged(int)),
+            this, SLOT(fxaaSCTChanged(int)));
+    fxaaRightLayout->addRow(fxaaSCTLabel, fxaaSCT);
+
+    fxaaSCTCustomLabel = new QLabel(tr("Custom SCT value"));
+    fxaaSCTCustom = new QLineEdit("0.75");
+    fxaaSCTCustom->setValidator(dvfxaa);
+    connect(fxaaSCTCustom, SIGNAL(editingFinished()),
+            this, SLOT(fxaaSCTCustomChanged()));
+    fxaaRightLayout->addRow(fxaaSCTCustomLabel, fxaaSCTCustom);
+
+    // UseHighQualityEndpoint default values and custom value widgets
+    fxaaHQE = new QCheckBox(tr("Use high quality endpoints"));
+    fxaaHQE->setCheckState(Qt::Checked);
+    fxaaHQE->setToolTip(
+        tr("Use an improved edge endpoint detection algorithm.\n"
+            "If true, a modified edge endpoint detection algorithm is used\n"
+            "that requires more texture lookups, but will properly detect\n"
+            "aliased single-pixel lines.\n"
+            "If false, the edge endpoint algorithm proposed by NVIDIA will\n"
+            "be used. This algorithm is faster (fewer lookups), but will \n"
+            "fail to detect endpoints of single pixel edge steps.\n"));
+    connect(fxaaHQE, SIGNAL(toggled(bool)),
+            this, SLOT(fxaaHQEToggled(bool)));
+    fxaaLeftLayout->addRow(fxaaHQE);
+
+    // EndpointSearchIterations default values and custom value widgets
+    fxaaESILabel = new QLabel(tr("Endpoint search iterations"));
+    fxaaESILabel->setToolTip(
+        tr("Set the number of iterations for the endpoint search algorithm.\n"
+           "Increasing this value will increase runtime, but also properly\n"
+           "detect longer edges. The current implementation steps one pixel\n"
+           "in both the positive and negative directions per iteration.\n"
+           "The default value is 12, which will resolve endpoints of\n"
+           "edges < 25 pixels long (2 * 12 + 1).\n"));
+
+    QIntValidator *ivfxaa = new QIntValidator(0,10000);
+    fxaaESI = new QLineEdit("12");
+    fxaaESI->setValidator(ivfxaa);
+    connect(fxaaESI, SIGNAL(editingFinished()),
+            this, SLOT(fxaaESIChanged()));
+    fxaaRightLayout->addRow(fxaaESILabel, fxaaESI);
+
+    antialiasingLayout->addStretch();
+    return antialiasingOptions;
+}
+
+
+
+// ****************************************************************************
 // Method: QvisRenderingWindow::CreateAdvancedPage
 //
 // Purpose:
@@ -606,6 +647,12 @@ QvisRenderingWindow::CreateBasicPage()
 //
 //   Eric Brugger, Mon Feb  2 14:37:47 PST 2026
 //   Added controls for setting the tiled rendering width and height.
+//
+//   Eric Brugger, Wed Aug 26 14:29:54 PDT 2026
+//   Added ability to toggle tiled rendering on and off.
+//
+//   Kathleen Biagas, Tue Nov 17, 2026
+//   Moved the OSPRay and ANARI controls to their own pages.
 //
 // ****************************************************************************
 
@@ -760,79 +807,68 @@ QvisRenderingWindow::CreateAdvancedPage()
     row++;
 
     // Create the tiled rendering widgets.
-    tiledRenderingGroup = new QGroupBox(tr("Tiled rendering"), advancedOptions);
-    tiledRenderingGroup->setCheckable(false);
-    tiledRenderingGroup->setChecked(false);
-    advLayout->addWidget(tiledRenderingGroup, row, 0, 2, 4);
-    row += 2;
-
-    QGridLayout *tiledRenderingLayout = new QGridLayout(tiledRenderingGroup);
-    tiledRenderingLayout->setContentsMargins(5,5,5,5);
-    tiledRenderingLayout->setSpacing(10);
+    tiledRenderingToggle = new QCheckBox(tr("Tiled rendering"), advancedOptions);
+    connect(tiledRenderingToggle, SIGNAL(toggled(bool)),
+            this, SLOT(tiledRenderingToggled(bool)));
+    advLayout->addWidget(tiledRenderingToggle, row, 0, 1, 4);
+    row++;
 
     tiledRenderingWidthLabel = new QLabel(tr("Tile width"), advancedOptions);
-    tiledRenderingLayout->addWidget(tiledRenderingWidthLabel, 0, 0);
+    advLayout->addWidget(tiledRenderingWidthLabel, row, 0);
 
     tiledRenderingWidth = new QLineEdit("2048");
     QIntValidator *widthValidator = new QIntValidator(100,8192);
     tiledRenderingWidth->setValidator(widthValidator);
     connect(tiledRenderingWidth, SIGNAL(textChanged(const QString &)),
             this, SLOT(tiledRenderingWidthChanged(void)));
-    tiledRenderingLayout->addWidget(tiledRenderingWidth, 0, 1);
+    advLayout->addWidget(tiledRenderingWidth, row, 1);
 
     tiledRenderingHeightLabel = new QLabel(tr("Tile height"), advancedOptions);
-    tiledRenderingLayout->addWidget(tiledRenderingHeightLabel, 0, 2);
+    advLayout->addWidget(tiledRenderingHeightLabel, row, 2);
 
     tiledRenderingHeight = new QLineEdit("2048");
     QIntValidator *heightValidator = new QIntValidator(100,8192);
     tiledRenderingHeight->setValidator(heightValidator);
     connect(tiledRenderingHeight, SIGNAL(textChanged(const QString &)),
             this, SLOT(tiledRenderingHeightChanged(void)));
-    tiledRenderingLayout->addWidget(tiledRenderingHeight, 0, 3);
+    advLayout->addWidget(tiledRenderingHeight, row, 3);
+    row++;
 
-#ifdef HAVE_ANARI
-    // Divider
-    QFrame *separator = new QFrame(advancedOptions);
-    separator->setFrameShape(QFrame::HLine);
-    separator->setFrameShadow(QFrame::Sunken);
-    separator->setFixedHeight(2);
-    separator->setLineWidth(1);
-    advLayout->addWidget(separator, row, 0, 2, 4); // row, col, rowspan, colspan
-    row += 2;
-
-    anariRenderingWidget = new AnariRenderingWidget(this, renderAtts, advancedOptions);
-    int anariRowCount = anariRenderingWidget->GetRowCount();
-    advLayout->addWidget(anariRenderingWidget, row, 0, anariRowCount, 4);
-    row += anariRowCount;
-#endif
+    return advancedOptions;
+}
 
 #if defined(HAVE_OSPRAY)
-    QFrame *line = new QFrame(advancedOptions);
-    line->setFrameShape(QFrame::HLine);
-    line->setFrameShadow(QFrame::Sunken);
-    line->setFixedHeight(2);
-    line->setLineWidth(1);
-    advLayout->addWidget(line, row, 0, 2, 4);
-    row += 2;
+// ****************************************************************************
+// Method: QvisRenderingWindow::CreateOSPRayPage
+//
+// Purpose:
+//   Creates the widgets for the OSPRay rendering page.
+//
+// ****************************************************************************
 
-    // Create the OSPRay group box.
-    osprayGroup = new QGroupBox(tr("OSPRay Rendering"), advancedOptions);
+QWidget *
+QvisRenderingWindow::CreateOSPRayPage()
+{
+    QWidget *osprayOptions = new QWidget(central);
+    QVBoxLayout *pageLayout = new QVBoxLayout(osprayOptions);
+    pageLayout->setContentsMargins(10,10,10,10);
+
+    osprayGroup = new QGroupBox(tr("OSPRay Rendering"), osprayOptions);
     osprayGroup->setCheckable(true);
     osprayGroup->setChecked(false);
     connect(osprayGroup, SIGNAL(toggled(bool)),
             this, SLOT(osprayRenderingToggled(bool)));
-    advLayout->addWidget(osprayGroup, row, 0, 3, 4);
-    row++;
+    pageLayout->addWidget(osprayGroup);
 
     QGridLayout *osprayLayout = new QGridLayout(osprayGroup);
     osprayLayout->setContentsMargins(5,5,5,5);
     osprayLayout->setSpacing(10);
 
     int orow  = 0;
-    ospraySPPLabel = new QLabel(tr("Samples per pixel"), advancedOptions);
+    ospraySPPLabel = new QLabel(tr("Samples per pixel"), osprayOptions);
     ospraySPPLabel->setEnabled(false);
     osprayLayout->addWidget(ospraySPPLabel, orow, 0, 1, 2);
-    ospraySPP = new QSpinBox(advancedOptions);
+    ospraySPP = new QSpinBox(osprayOptions);
     ospraySPP->setMinimum(1);
     ospraySPP->setEnabled(false);
     connect(ospraySPP, SIGNAL(valueChanged(int)),
@@ -844,10 +880,10 @@ QvisRenderingWindow::CreateAdvancedPage()
     connect(osprayGroup, SIGNAL(toggled(bool)),
             ospraySPP, SLOT(setEnabled(bool)));
 
-    osprayAOLabel = new QLabel(tr("Ambient occlusion samples"), advancedOptions);
+    osprayAOLabel = new QLabel(tr("Ambient occlusion samples"), osprayOptions);
     osprayAOLabel->setEnabled(false);
     osprayLayout->addWidget(osprayAOLabel, orow, 0, 1, 2);
-    osprayAO = new QSpinBox(advancedOptions);
+    osprayAO = new QSpinBox(osprayOptions);
     osprayAO->setMinimum(0);
     osprayAO->setEnabled(false);
     connect(osprayAO, SIGNAL(valueChanged(int)),
@@ -859,7 +895,7 @@ QvisRenderingWindow::CreateAdvancedPage()
     connect(osprayGroup, SIGNAL(toggled(bool)),
             osprayAO, SLOT(setEnabled(bool)));
 
-    osprayShadowsToggle = new QCheckBox(tr("Shadows"), advancedOptions);
+    osprayShadowsToggle = new QCheckBox(tr("Shadows"), osprayOptions);
     osprayShadowsToggle->setEnabled(false);
     connect(osprayShadowsToggle, SIGNAL(toggled(bool)),
             this, SLOT(osprayShadowsToggled(bool)));
@@ -867,10 +903,36 @@ QvisRenderingWindow::CreateAdvancedPage()
     orow++;
     connect(osprayGroup, SIGNAL(toggled(bool)),
             osprayShadowsToggle, SLOT(setEnabled(bool)));
+
+    pageLayout->addStretch();
+    return osprayOptions;
+}
 #endif
 
-    return advancedOptions;
+#ifdef HAVE_ANARI
+// ****************************************************************************
+// Method: QvisRenderingWindow::CreateAnariPage
+//
+// Purpose:
+//   Creates the widgets for the ANARI rendering page.
+//
+// ****************************************************************************
+
+QWidget *
+QvisRenderingWindow::CreateAnariPage()
+{
+    QWidget *anariOptions = new QWidget(central);
+    QVBoxLayout *pageLayout = new QVBoxLayout(anariOptions);
+    pageLayout->setContentsMargins(10,10,10,10);
+
+    anariRenderingWidget = new AnariRenderingWidget(this, renderAtts,
+                                                     anariOptions);
+    pageLayout->addWidget(anariRenderingWidget);
+    pageLayout->addStretch();
+
+    return anariOptions;
 }
+#endif
 
 
 // ****************************************************************************
@@ -974,6 +1036,9 @@ QvisRenderingWindow::CreateInformationPage()
 //   Kathleen Biagas, Tue Aug 26, 2025
 //   Added call to QueryMSAAAvailability.
 //
+//   Kathleen Biagas, Tue Nov 17, 2026
+//   Added separate tabs for antialiasing, OSPRay, and ANARI options.
+//
 // ****************************************************************************
 
 void
@@ -988,9 +1053,28 @@ QvisRenderingWindow::CreateWindowContents()
     topTab->addTab(CreateBasicPage(), tr("Basic"));
 
     //
+    // Create the antialiasing options page.
+    //
+    topTab->addTab(CreateAntialiasingPage(), tr("Antialiasing"));
+
+    //
     // Create the advanced renderer options group.
     //
     topTab->addTab(CreateAdvancedPage(), tr("Advanced"));
+
+#if defined(HAVE_OSPRAY)
+    //
+    // Create the OSPRay renderer options page.
+    //
+    topTab->addTab(CreateOSPRayPage(), tr("OSPRay"));
+#endif
+
+#ifdef HAVE_ANARI
+    //
+    // Create the ANARI renderer options page.
+    //
+    topTab->addTab(CreateAnariPage(), tr("ANARI"));
+#endif
 
     //
     // Create the renderer information group.
@@ -1013,6 +1097,8 @@ QvisRenderingWindow::CreateWindowContents()
 // Creation:   Mon Sep 23 14:48:24 PST 2002
 //
 // Modifications:
+//   Kevin Griffin, Thu Sep  3 05:17:06 PM CDT 2026
+//   Added UpdateAnariDeviceInfo and UpdateAnariEngineAvailability
 //
 // ****************************************************************************
 
@@ -1023,6 +1109,12 @@ QvisRenderingWindow::UpdateWindow(bool doAll)
         UpdateOptions(doAll);
     if(SelectedSubject() == windowInfo || doAll)
         UpdateInformation(doAll);
+#ifdef HAVE_ANARI
+    if(SelectedSubject() == (Subject*)anariDeviceInfo || doAll)
+        UpdateAnariDeviceInfo(doAll);
+    if(SelectedSubject() == (Subject*)engineList || doAll)
+        UpdateAnariEngineAvailability();
+#endif
 }
 
 // ****************************************************************************
@@ -1110,6 +1202,9 @@ QvisRenderingWindow::UpdateWindow(bool doAll)
 //   Eric Brugger, Mon Feb  2 14:37:47 PST 2026
 //   Added controls for setting the tiled rendering width and height.
 //
+//   Eric Brugger, Wed Aug 26 14:29:54 PDT 2026
+//   Added ability to toggle tiled rendering on and off.
+//
 // ****************************************************************************
 
 void
@@ -1167,9 +1262,9 @@ QvisRenderingWindow::UpdateOptions(bool doAll)
             fxaaSCT->blockSignals(true);
             fxaaSCTCustomLabel->blockSignals(true);
             fxaaSCTCustom->blockSignals(true);
-            fxaaHQE->blockSignals(true);  
+            fxaaHQE->blockSignals(true);
             fxaaESILabel->blockSignals(true);
-            fxaaESI->blockSignals(true);  
+            fxaaESI->blockSignals(true);
 
             FXAAOptions &fxaaOpt = renderAtts->GetFXAAOpt();
 
@@ -1210,9 +1305,9 @@ QvisRenderingWindow::UpdateOptions(bool doAll)
             fxaaSCT->blockSignals(false);
             fxaaSCTCustomLabel->blockSignals(false);
             fxaaSCTCustom->blockSignals(false);
-            fxaaHQE->blockSignals(false);  
+            fxaaHQE->blockSignals(false);
             fxaaESILabel->blockSignals(false);
-            fxaaESI->blockSignals(false);  
+            fxaaESI->blockSignals(false);
         }
             break;
         case RenderingAttributes::ID_multiresolutionMode:
@@ -1240,6 +1335,11 @@ QvisRenderingWindow::UpdateOptions(bool doAll)
             renderNotifyToggle->blockSignals(true);
             renderNotifyToggle->setChecked(renderAtts->GetNotifyForEachRender());
             renderNotifyToggle->blockSignals(false);
+            break;
+        case RenderingAttributes::ID_tiledRendering:
+            tiledRenderingToggle->blockSignals(true);
+            tiledRenderingToggle->setChecked(renderAtts->GetTiledRendering());
+            tiledRenderingToggle->blockSignals(false);
             break;
         case RenderingAttributes::ID_tiledRenderingWidth:
             tmp = IntToQString(renderAtts->GetTiledRenderingWidth());
@@ -1463,6 +1563,9 @@ QvisRenderingWindow::UpdateOptions(bool doAll)
 //    Removed setting of widgets whose enablement is controlled by their
 //    containing QGroupBox.
 //
+//    Eric Brugger, Wed Aug 26 14:29:54 PDT 2026
+//    Added ability to toggle tiled rendering on and off.
+//
 // ****************************************************************************
 
 void
@@ -1475,6 +1578,7 @@ QvisRenderingWindow::UpdateWindowSensitivity()
     bool shadowOn = renderAtts->GetDoShadowing();
     bool depthCueingOn = renderAtts->GetDoDepthCueing();
     bool depthCueingAuto = renderAtts->GetDepthCueingAutomatic();
+    bool tiledRendering = renderAtts->GetTiledRendering();
 
     scalrenAutoThreshold->setEnabled(scalableAuto);
     compactDomainsAutoThreshold->setEnabled(compactAuto);
@@ -1486,6 +1590,11 @@ QvisRenderingWindow::UpdateWindowSensitivity()
     depthCueingStartLabel->setEnabled(depthCueingOn && !depthCueingAuto);
     depthCueingEndEdit->setEnabled(depthCueingOn && !depthCueingAuto);
     depthCueingEndLabel->setEnabled(depthCueingOn && !depthCueingAuto);
+
+    tiledRenderingWidthLabel->setEnabled(tiledRendering);
+    tiledRenderingWidth->setEnabled(tiledRendering);
+    tiledRenderingHeightLabel->setEnabled(tiledRendering);
+    tiledRenderingHeight->setEnabled(tiledRendering);
 }
 
 // ****************************************************************************
@@ -1631,6 +1740,78 @@ QvisRenderingWindow::UpdateInformation(bool doAll)
     }
 }
 
+#ifdef HAVE_ANARI
+// ****************************************************************************
+// Method: QvisRenderingWindow::UpdateAnariDeviceInfo
+//
+// Purpose:
+//   Forwards the engine's ANARI library/subtype/renderer/parameter info
+//   (delivered as a MapNode-in-XML by AnariDeviceInfoAttributes) to the
+//   ANARI rendering widget, so it can populate its UI without the client
+//   creating a local ANARI device.
+//
+// Arguments:
+//   doAll : Whether or not to ignore field selection.
+//
+// Programmer: Kevin Griffin
+// Creation:   Thu 27 Aug 2026
+//
+// Modifications:
+//   Kevin Griffin, Tue 22 Sep 2026
+//   AnariDeviceInfoAttributes is now shared by more than one ANARI settings
+//   panel (surface rendering, volume plots). Ignore replies not addressed
+//   to this window's panel (checked before the empty-xml check, since an
+//   empty result from another panel's failed request must not revert this
+//   window's checkbox).
+//
+// ****************************************************************************
+
+void
+QvisRenderingWindow::UpdateAnariDeviceInfo(bool doAll)
+{
+    if(anariDeviceInfo == 0 || anariRenderingWidget == 0)
+        return;
+
+    if(anariDeviceInfo->GetRequestor() != ANARI_REQUESTOR)
+        return;
+
+    const std::string &xml = anariDeviceInfo->GetXmlResult();
+    if(xml.empty())
+    {
+        // The request failed (e.g. no engine is running to service it).
+        // Revert the checkbox so AnariAttributes.anariRendering doesn't
+        // stay true for a feature that isn't actually working.
+        anariRenderingWidget->SetChecked(false);
+        return;
+    }
+
+    MapNode info{XMLNode(xml)};
+    anariRenderingWidget->UpdateDeviceInfo(info);
+}
+
+// ****************************************************************************
+// Method: QvisRenderingWindow::UpdateAnariEngineAvailability
+//
+// Purpose:
+//   Enables/disables the ANARI rendering panel based on whether an engine
+//   is currently running, since ANARI device info can only be retrieved
+//   from a running engine.
+//
+// Programmer: Kevin Griffin
+// Creation:   Thu 03 Sep 2026
+//
+// ****************************************************************************
+
+void
+QvisRenderingWindow::UpdateAnariEngineAvailability()
+{
+    if(engineList == 0 || anariRenderingWidget == 0)
+        return;
+
+    anariRenderingWidget->setEnabled(!engineList->GetEngineName().empty());
+}
+#endif
+
 // ****************************************************************************
 // Method: QvisRenderingWindow::Apply
 //
@@ -1684,6 +1865,12 @@ QvisRenderingWindow::SubjectRemoved(Subject *TheRemovedSubject)
         renderAtts = 0;
     else if(TheRemovedSubject == windowInfo)
         windowInfo = 0;
+#ifdef HAVE_ANARI
+    else if(TheRemovedSubject == (Subject*)anariDeviceInfo)
+        anariDeviceInfo = 0;
+    else if(TheRemovedSubject == (Subject*)engineList)
+        engineList = 0;
+#endif
 }
 
 // ****************************************************************************
@@ -1732,6 +1919,89 @@ QvisRenderingWindow::ConnectWindowInformation(WindowInformation *w)
     windowInfo->Attach(this);
 }
 
+#ifdef HAVE_ANARI
+// ****************************************************************************
+// Method: QvisRenderingWindow::ConnectAnariDeviceInfoAttributes
+//
+// Purpose:
+//   Makes this window observe the ANARI device info the engine reports,
+//   so the ANARI rendering settings can be populated without the client
+//   creating a local ANARI device.
+//
+// Arguments:
+//   w : The ANARI device info attributes.
+//
+// Programmer: Kevin Griffin
+// Creation:   Thu 27 Aug 2026
+//
+// ****************************************************************************
+
+void
+QvisRenderingWindow::ConnectAnariDeviceInfoAttributes(AnariDeviceInfoAttributes *w)
+{
+    anariDeviceInfo = w;
+    anariDeviceInfo->Attach(this);
+}
+
+// ****************************************************************************
+// Method: QvisRenderingWindow::ConnectEngineList
+//
+// Purpose:
+//   Makes this window observe the EngineList so the ANARI rendering panel
+//   can be enabled/disabled based on whether an engine is running, since
+//   ANARI device info can only be retrieved from a running engine.
+//
+// Arguments:
+//   el : The engine list.
+//
+// Programmer: Kevin Griffin
+// Creation:   Thu 03 Sep 2026
+//
+// Modifications:
+//   Kevin Griffin, Thu Sep  3 05:17:06 PM CDT 2026
+//   Watch the EngineList so the ANARI rendering panel can be grayed out
+//   when no engine is running to service ANARI device info requests.
+//
+// ****************************************************************************
+
+void
+QvisRenderingWindow::ConnectEngineList(EngineList *el)
+{
+    engineList = el;
+    engineList->Attach(this);
+    UpdateAnariEngineAvailability();
+}
+
+// ****************************************************************************
+// Method: QvisRenderingWindow::RequestAnariDeviceInfo
+//
+// Purpose:
+//   Forwards an ANARI device info request (issued by AnariRenderingWidget)
+//   to the viewer/engine. GetViewerMethods() is protected on GUIBase, so
+//   AnariRenderingWidget (which is not a GUIBase subclass) goes through
+//   this method rather than calling it directly.
+//
+// Programmer: Kevin Griffin
+// Creation:   Thu 27 Aug 2026
+//
+// Modifications:
+//   Kevin Griffin, Tue 22 Sep 2026
+//   Pass ANARI_REQUESTOR so the reply can be routed back to this window's
+//   panel and not another one (e.g. a Volume plot window) sharing the same
+//   AnariDeviceInfoAttributes result.
+//
+// ****************************************************************************
+
+void
+QvisRenderingWindow::RequestAnariDeviceInfo(const std::string &libraryName,
+                                            const std::string &librarySubtype,
+                                            const std::string &rendererSubtype)
+{
+    GetViewerMethods()->GetAnariDeviceInfo(libraryName, librarySubtype, rendererSubtype,
+                                           ANARI_REQUESTOR);
+}
+#endif
+
 //
 // Qt slot functions
 //
@@ -1763,19 +2033,21 @@ QvisRenderingWindow::apply()
 //
 // Purpose:
 //   Updates enabled state of MSAA button, based on MSAA availability.
-//   Changes Label text to indicate if it is not available.
+//   Changes label text only when MSAA is definitely not available.
 //
 // Programmer: Kathleen Biagas
 // Creation:   August 26, 2025
 //
 // Modifications:
+//   Kathleen Biagas, Mon Sep 14, 2026
+//   MSAAAvailable is now tri-state, available, not available, and unknown.
 //
 // ****************************************************************************
 
 void
 QvisRenderingWindow::UpdateMSAAButton()
 {
-    if(renderAtts->GetMSAAAvailable())
+    if(renderAtts->GetMSAAAvailable() != RenderingAttributes::MSAA_NOT_AVAILABLE)
     {
         antialiasingMode->button(1)->setEnabled(!depthPeeling->isChecked());
         antialiasingMode->button(1)->setText("MSAA");
@@ -1803,6 +2075,8 @@ QvisRenderingWindow::UpdateMSAAButton()
 // Creation:   August 14, 2025
 //
 // Modifications:
+//   Kathleen Biagas, Mon Sep 14, 2026
+//   Fix typo so that fxaaSCTCustom can be enabled when appropriate.
 //
 // ****************************************************************************
 
@@ -1856,8 +2130,8 @@ QvisRenderingWindow::UpdateAAControls(int mode)
 
     fxaaSCTLabel->setEnabled(mode == 2);
     fxaaSCT->setEnabled(mode == 2);
-    fxaaSCTCustomLabel->setEnabled(mode == 2 && fxaaSCT->currentIndex() == 5);
-    fxaaSCTCustom->setEnabled(mode == 2 && fxaaSCT->currentIndex() == 5);
+    fxaaSCTCustomLabel->setEnabled(mode == 2 && fxaaSCT->currentIndex() == 4);
+    fxaaSCTCustom->setEnabled(mode == 2 && fxaaSCT->currentIndex() == 4);
 
     fxaaHQE->setEnabled(mode == 2);
     fxaaESILabel->setEnabled(mode == 2);
@@ -2220,7 +2494,7 @@ QvisRenderingWindow::fxaaESIChanged()
 // Modifications:
 //   Kathleen Biagas, Tue Aug 26, 2025
 //   Issue warning if MSAA is enabled and set depthPeeling to unchecked.
-// 
+//
 // ****************************************************************************
 
 void
@@ -2874,6 +3148,32 @@ void
 QvisRenderingWindow::colorTexturingToggled(bool val)
 {
     renderAtts->SetColorTexturingFlag(val);
+    SetUpdate(false);
+    Apply();
+}
+
+// ****************************************************************************
+// Method: QvisRenderingWindow::tiledRenderingToggled
+//
+// Purpose:
+//   This is a Qt slot function that is called when the tiledRendering check
+//   box is toggled.
+//
+// Arguments:
+//   val : The new on/off value for the widget.
+//
+// Programmer: Eric Brugger
+// Creation:   Wed Aug 26 14:29:54 PDT 2026
+//
+// Modifications:
+//
+// ****************************************************************************
+
+void
+QvisRenderingWindow::tiledRenderingToggled(bool val)
+{
+    renderAtts->SetTiledRendering(val);
+    UpdateWindowSensitivity();
     SetUpdate(false);
     Apply();
 }

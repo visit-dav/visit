@@ -2680,6 +2680,9 @@ VisWinRendering::SetRenderEventCallback(void(*callback)(void *,bool), void *data
 //   Kathleen Biagas, Wed Aug 27, 2025
 //   Issue warning if MSAA chosen when it isn't available.
 //
+//   Kathleen Biagas, Mon Sep 14, 2026
+//   MSAAAvailable now returns an int (tri-state enum).
+//
 // ****************************************************************************
 
 void
@@ -2687,7 +2690,8 @@ VisWinRendering::SetAntialiasing(int aaMode)
 {
     if(aaMode != antialiasing )
     {
-        if(aaMode == 1 && !MSAAAvailable())
+        if(aaMode == RenderingAttributes::MSAA &&
+           MSAAAvailable() == RenderingAttributes::MSAA_NOT_AVAILABLE)
         {
             avtCallback::IssueWarning(
                 "MSAA is not available with the current configuration of"
@@ -2731,10 +2735,12 @@ VisWinRendering::SetMSAASamples(int numSamples)
 // Method: VisWinRendering::MSAAAvailable
 //
 // Purpose:
-//   Determines is MSAA is available for the current Render Window.
+//   Determines if MSAA is available for the current Render Window.
 //
 // Returns:
-//   true if MSAA is available (GL_MAX_SAMPLES > 1).
+//   RenderingAttributes::MSAA_NOT_AVAILABLE if MSAA is definitely not available,
+//   RenderingAttributes::MSAA_AVAILABLE if it is definitely available, or
+//   RenderingAttributes::MSAA_UNKNOWN if availability cannot be determined.
 //
 // Programmer: Kathleen Biagas
 // Creation:   August 26, 2025
@@ -2748,21 +2754,40 @@ VisWinRendering::SetMSAASamples(int numSamples)
 //   gl context is created, disable MSAA completely until the crash can
 //   be fixed in an appropriate manner.
 //
+//   Kathleen Biagas, Mon Sep 14, 2026
+//   If oglWIn is not available, initialized and current, return MSAA_UNKNOWN.
+//   Otherwise get GL_MAX_SAMPLES to determine if available or not.
+//
 // ****************************************************************************
 
-bool
+int
 VisWinRendering::MSAAAvailable()
 {
-#if 0
 #ifdef GL_MAX_SAMPLES
     vtkOpenGLRenderWindow* oglWin = vtkOpenGLRenderWindow::SafeDownCast(GetRenderWindow());
+    if (oglWin == NULL)
+        return RenderingAttributes::MSAA_UNKNOWN;
+
+    if (!oglWin->GetInitialized())
+        return RenderingAttributes::MSAA_UNKNOWN;
+
+    if (!oglWin->IsCurrent())
+    {
+        oglWin->MakeCurrent();
+
+        // If we don't have a current window at this point, something
+        // may be wrong, set MSAA as unavailable.
+        if (!oglWin->IsCurrent())
+            return RenderingAttributes::MSAA_NOT_AVAILABLE;
+    }
+
     int msamples = 0;
-    if(oglWin)
-        oglWin->GetState()->vtkglGetIntegerv(GL_MAX_SAMPLES, &msamples);
-    return (msamples > 1);
+    oglWin->GetState()->vtkglGetIntegerv(GL_MAX_SAMPLES, &msamples);
+    return (msamples > 1) ? RenderingAttributes::MSAA_AVAILABLE :
+                            RenderingAttributes::MSAA_NOT_AVAILABLE;
+#else
+    return RenderingAttributes::MSAA_NOT_AVAILABLE;
 #endif
-#endif
-    return false;
 }
 
 
@@ -3415,32 +3440,55 @@ VisWinRendering::SetAnariAttributes(const AnariAttributes &atts)
 
     const AnariAttributes oldAtts = anariAttributes;
     anariAttributes = atts;
+
+    if(!anariDeviceCreationEnabled)
+    {
+        // This VisWindow never renders with ANARI (e.g. the viewer's own
+        // window in client-server mode, where the client may not have any
+        // ANARI backend libraries installed). Just keep the attributes
+        // around for round-tripping (session save/restore, etc.) without
+        // touching any ANARI/VTK objects. anariRendering must stay false
+        // here regardless of atts.GetAnariRendering() since there is no
+        // engine-verified device behind it on this process, and leaving a
+        // stale "true" here would make RenderRenderWindow() hand the canvas
+        // an ANARI pass with an uninitialized device, which crashes.
+        anariRendering = false;
+        return;
+    }
+
     anariRendering = atts.GetAnariRendering();
-    
+
     // Anari library or library subtype changed
-    if(oldAtts.GetAnariLibrary() != anariAttributes.GetAnariLibrary() || 
+    if(oldAtts.GetAnariLibrary() != anariAttributes.GetAnariLibrary() ||
        oldAtts.GetAnariLibrarySubtype() != anariAttributes.GetAnariLibrarySubtype())
     {
         SetAnariLibrary();
-        SetAnariRendererSubtype();
 
-        if(!anariAttributes.GetUsingUsdDevice())
+        // SetAnariLibrary() sets anariRendering to false if the library/device
+        // failed to load. Don't touch the renderer/parameters in that case
+        // there is no valid ANARI device to configure, and doing so crashes.
+        if(anariRendering)
         {
-            SetAnariRendererParameters();
-        }
-        else
-        {
-            SetAnariUSDParameters();
+            SetAnariRendererSubtype();
+
+            if(!anariAttributes.GetUsingUsdDevice())
+            {
+                SetAnariRendererParameters();
+            }
+            else
+            {
+                SetAnariUSDParameters();
+            }
         }
     }
-    else 
+    else if(anariRendering)
     {
         // Anari renderer subtype changed
         if(oldAtts.GetAnariRendererSubtype() != anariAttributes.GetAnariRendererSubtype())
         {
             SetAnariRendererSubtype();
         }
-        
+
         // Anari renderer parameters changed
         if(oldAtts.GetAnariRendererParameters() != anariAttributes.GetAnariRendererParameters())
         {
@@ -3469,6 +3517,11 @@ VisWinRendering::SetAnariAttributes(const AnariAttributes &atts)
 void
 VisWinRendering::SetAnariLibrary()
 {
+    // Only called from SetAnariAttributes() when anariDeviceCreationEnabled
+    // is true, so it's always safe here to actually load a backend library.
+    auto anariLibraryName = anariAttributes.GetAnariLibrary();
+    auto anariLibrarySubtype = anariAttributes.GetAnariLibrarySubtype();
+
     if(this->anariPass != nullptr)
     {
         this->anariPass->Delete();
@@ -3477,12 +3530,9 @@ VisWinRendering::SetAnariLibrary()
     }
 
     this->anariPass = this->CreateAnariPass();
-
-    auto anariLibraryName = anariAttributes.GetAnariLibrary();
-    auto anariLibrarySubtype = anariAttributes.GetAnariLibrarySubtype();
     auto* ad = this->anariPass->GetAnariDevice();
     const bool success = ad->SetupAnariDeviceFromLibrary(anariLibraryName.c_str(), anariLibrarySubtype.c_str());
-    
+
     if(!success)
     {
         debug5 << "[ANARI] Failed to set ANARI library to " << anariLibraryName.c_str() << " with subtype " << anariLibrarySubtype.c_str() << std::endl;
@@ -3490,8 +3540,29 @@ VisWinRendering::SetAnariLibrary()
         this->anariRendering = false;
         return;
     }
-    
+
     debug5 << "[ANARI] Back-end Name: " << anariLibraryName.c_str() << std::endl;
+}
+
+// ****************************************************************************
+// Method: VisWinRendering::SetAnariDeviceCreationEnabled
+//
+// Purpose:
+//   Controls whether this VisWindow is allowed to load a real ANARI backend
+//   library/device. Only the engine's VisWindow(s) should enable this (see
+//   NetworkManager_CreateVisWindow in NetworkManager.C). The viewer's own
+//   VisWindow never actually renders with ANARI in client-server mode, and
+//   the client may not have any ANARI backend libraries installed.
+//
+// Programmer:  Kevin Griffin
+// Creation:    Thu 27 Aug 2026
+//
+// ****************************************************************************
+
+void
+VisWinRendering::SetAnariDeviceCreationEnabled(bool enabled)
+{
+    anariDeviceCreationEnabled = enabled;
 }
 
 // ****************************************************************************
@@ -3511,6 +3582,12 @@ VisWinRendering::SetAnariLibrary()
 void
 VisWinRendering::SetAnariRendererSubtype()
 {
+    if(anariPass->GetAnariDevice()->GetHandle() == nullptr)
+    {
+        debug5 << "[ANARI::SetAnariRendererSubtype] ANARI device handle is NULL" << std::endl;
+        return;
+    }
+
     auto subtype = anariAttributes.GetAnariRendererSubtype();
     auto* ar = anariPass->GetAnariRenderer();
     ar->SetSubtype(subtype.c_str());
@@ -3675,7 +3752,7 @@ VisWinRendering::SetAnariUSDParameters()
                                                                   anariLibrarySubtype.c_str(),
                                                                   "parameter",
                                                                   ANARI_PARAMETER_LIST));
-    
+
     const stringVector &usdParams = anariAttributes.GetAnariUSDParameters();
 
     for (const auto& usdParam : usdParams)

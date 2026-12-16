@@ -2118,6 +2118,11 @@ ViewerWindowManager::SaveWindow(int windowIndex)
 //  Creation:   Thu Sep 28 10:08:25 PDT 2017
 //
 //  Modifications:
+//    Kathleen Biagas, Fri Dec 11, 2026
+//    When pixelData is on and using ColorRGB or ColorRGBA, set haveZ to
+//    'doZBuffer'.  If 'Depth' isn't requested, strip the z buffer from the
+//    Image before passing it along. This ensures that .Z file isn't written
+//    when 'Depth' isn't requested. Codex-assisted logic.
 //
 // ****************************************************************************
 
@@ -2172,7 +2177,7 @@ ViewerWindowManager::CreateSingleImage(int pixelData, int windowIndex,
         writer->Write();
         writer->Delete();
 #endif
-        haveZ = true;
+        haveZ = doZBuffer;
         append = true;
     }
 
@@ -2284,6 +2289,16 @@ ViewerWindowManager::CreateSingleImage(int pixelData, int windowIndex,
         {
             retval = value;
         }
+    }
+
+    // A depth buffer may have been retained internally to compose a parallel
+    // render. Do not expose it as saved pixel data unless depth was requested.
+    if(*retval != NULL && !(pixelData & SaveWindowAttributes::Depth))
+    {
+        // Materialize a serialized engine image before clearing its Z buffer;
+        // otherwise a later GetImageVTK call would deserialize Z again.
+        retval->GetImage().GetImageVTK();
+        retval->GetImage().SetZBufferVTK(NULL);
     }
 
 #ifdef CREATE_SINGLE_IMAGE_DEBUG
@@ -3490,6 +3505,9 @@ ViewerWindowManager::SetViewExtentsType(avtExtentType viewType,
 //    Added TiledRenderingWidth and TiledRenderingHeight from
 //    RenderingAttributes to support tiled rendering.
 //
+//    Eric Brugger, Wed Aug 26 14:29:54 PDT 2026
+//    Added TiledRendering to support tiled rendering.
+//
 // ****************************************************************************
 
 void
@@ -3552,6 +3570,11 @@ ViewerWindowManager::SetRenderingAttributes(int windowIndex)
             ratts->GetMultiresolutionCellSize())
             windows[index]->SetMultiresolutionCellSize(
             ratts->GetMultiresolutionCellSize());
+
+        if (windows[index]->GetTiledRendering() !=
+            ratts->GetTiledRendering())
+            windows[index]->SetTiledRendering(
+            ratts->GetTiledRendering());
 
         if (windows[index]->GetTiledRenderingWidth() !=
             ratts->GetTiledRenderingWidth())
@@ -10199,6 +10222,10 @@ ViewerWindowManager::CheckForOSPRayRendering() const
 //  Programmer: Kathleen Biagas
 //  Creation:   Aug 26, 2025
 //
+//  Modifications:
+//    Kathleen Biagas, Mon Sep 14, 2026
+//    MSAAAvailablity is now tri-state int/enum.
+//
 // ****************************************************************************
 
 void
@@ -10207,7 +10234,8 @@ ViewerWindowManager::QueryMSAAAvailability(int windowIndex)
     int index = (windowIndex == -1) ? activeWindow : windowIndex;
     if(windows[index] != 0)
     {
-        bool msaaAvail = windows[index]->MSAAAvailable();
+        RenderingAttributes::MSAAAvailability msaaAvail =
+            RenderingAttributes::MSAAAvailability(windows[index]->MSAAAvailable());
         if(msaaAvail != GetViewerState()->GetRenderingAttributes()->GetMSAAAvailable())
         {
             GetViewerState()->GetRenderingAttributes()->SetMSAAAvailable(msaaAvail);

@@ -128,6 +128,44 @@ RenderingAttributes::AAMode_FromString(const std::string &s, RenderingAttributes
     return false;
 }
 
+//
+// Enum conversion methods for RenderingAttributes::MSAAAvailability
+//
+
+static const char *MSAAAvailability_strings[] = {
+"MSAA_NOT_AVAILABLE", "MSAA_AVAILABLE", "MSAA_UNKNOWN"
+};
+
+std::string
+RenderingAttributes::MSAAAvailability_ToString(RenderingAttributes::MSAAAvailability t)
+{
+    int index = int(t);
+    if(index < 0 || index >= 3) index = 0;
+    return MSAAAvailability_strings[index];
+}
+
+std::string
+RenderingAttributes::MSAAAvailability_ToString(int t)
+{
+    int index = (t < 0 || t >= 3) ? 0 : t;
+    return MSAAAvailability_strings[index];
+}
+
+bool
+RenderingAttributes::MSAAAvailability_FromString(const std::string &s, RenderingAttributes::MSAAAvailability &val)
+{
+    val = RenderingAttributes::MSAA_NOT_AVAILABLE;
+    for(int i = 0; i < 3; ++i)
+    {
+        if(s == MSAAAvailability_strings[i])
+        {
+            val = (MSAAAvailability)i;
+            return true;
+        }
+    }
+    return false;
+}
+
 // ****************************************************************************
 // Method: RenderingAttributes::RenderingAttributes
 //
@@ -146,7 +184,7 @@ RenderingAttributes::AAMode_FromString(const std::string &s, RenderingAttributes
 void RenderingAttributes::Init()
 {
     antialiasing = None;
-    MSAAAvailable = false;
+    MSAAAvailable = MSAA_UNKNOWN;
     MSAASamples = 4;
     orderComposite = true;
     depthCompositeThreads = 2;
@@ -161,6 +199,7 @@ void RenderingAttributes::Init()
     stereoRendering = false;
     stereoType = CrystalEyes;
     notifyForEachRender = false;
+    tiledRendering = true;
     tiledRenderingWidth = 2048;
     tiledRenderingHeight = 2048;
     scalableActivationMode = Auto;
@@ -224,6 +263,7 @@ void RenderingAttributes::Copy(const RenderingAttributes &obj)
     stereoRendering = obj.stereoRendering;
     stereoType = obj.stereoType;
     notifyForEachRender = obj.notifyForEachRender;
+    tiledRendering = obj.tiledRendering;
     tiledRenderingWidth = obj.tiledRenderingWidth;
     tiledRenderingHeight = obj.tiledRenderingHeight;
     scalableActivationMode = obj.scalableActivationMode;
@@ -439,6 +479,7 @@ RenderingAttributes::operator == (const RenderingAttributes &obj) const
             (stereoRendering == obj.stereoRendering) &&
             (stereoType == obj.stereoType) &&
             (notifyForEachRender == obj.notifyForEachRender) &&
+            (tiledRendering == obj.tiledRendering) &&
             (tiledRenderingWidth == obj.tiledRenderingWidth) &&
             (tiledRenderingHeight == obj.tiledRenderingHeight) &&
             (scalableActivationMode == obj.scalableActivationMode) &&
@@ -622,6 +663,7 @@ RenderingAttributes::SelectAll()
     Select(ID_stereoRendering,              (void *)&stereoRendering);
     Select(ID_stereoType,                   (void *)&stereoType);
     Select(ID_notifyForEachRender,          (void *)&notifyForEachRender);
+    Select(ID_tiledRendering,               (void *)&tiledRendering);
     Select(ID_tiledRenderingWidth,          (void *)&tiledRenderingWidth);
     Select(ID_tiledRenderingHeight,         (void *)&tiledRenderingHeight);
     Select(ID_scalableActivationMode,       (void *)&scalableActivationMode);
@@ -683,12 +725,7 @@ RenderingAttributes::CreateNode(DataNode *parentNode, bool completeSave, bool fo
         node->AddNode(new DataNode("antialiasing", AAMode_ToString(antialiasing)));
     }
 
-    if(completeSave || !FieldsEqual(ID_MSAAAvailable, &defaultObject))
-    {
-        addToParent = true;
-        node->AddNode(new DataNode("MSAAAvailable", MSAAAvailable));
-    }
-
+    // MSAAAvailable is not persistent and should not be saved.
     if(completeSave || !FieldsEqual(ID_MSAASamples, &defaultObject))
     {
         addToParent = true;
@@ -783,6 +820,12 @@ RenderingAttributes::CreateNode(DataNode *parentNode, bool completeSave, bool fo
     {
         addToParent = true;
         node->AddNode(new DataNode("notifyForEachRender", notifyForEachRender));
+    }
+
+    if(completeSave || !FieldsEqual(ID_tiledRendering, &defaultObject))
+    {
+        addToParent = true;
+        node->AddNode(new DataNode("tiledRendering", tiledRendering));
     }
 
     if(completeSave || !FieldsEqual(ID_tiledRenderingWidth, &defaultObject))
@@ -983,8 +1026,7 @@ RenderingAttributes::SetFromNode(DataNode *parentNode)
                 SetAntialiasing(value);
         }
     }
-    if((node = searchNode->GetNode("MSAAAvailable")) != 0)
-        SetMSAAAvailable(node->AsBool());
+    // MSAAAvailable is not persistent and was not saved.
     if((node = searchNode->GetNode("MSAASamples")) != 0)
         SetMSAASamples(node->AsInt());
     if((node = searchNode->GetNode("FXAAOpt")) != 0)
@@ -1029,6 +1071,8 @@ RenderingAttributes::SetFromNode(DataNode *parentNode)
     }
     if((node = searchNode->GetNode("notifyForEachRender")) != 0)
         SetNotifyForEachRender(node->AsBool());
+    if((node = searchNode->GetNode("tiledRendering")) != 0)
+        SetTiledRendering(node->AsBool());
     if((node = searchNode->GetNode("tiledRenderingWidth")) != 0)
         SetTiledRenderingWidth(node->AsInt());
     if((node = searchNode->GetNode("tiledRenderingHeight")) != 0)
@@ -1131,7 +1175,7 @@ RenderingAttributes::SetAntialiasing(RenderingAttributes::AAMode antialiasing_)
 }
 
 void
-RenderingAttributes::SetMSAAAvailable(bool MSAAAvailable_)
+RenderingAttributes::SetMSAAAvailable(RenderingAttributes::MSAAAvailability MSAAAvailable_)
 {
     MSAAAvailable = MSAAAvailable_;
     Select(ID_MSAAAvailable, (void *)&MSAAAvailable);
@@ -1240,6 +1284,13 @@ RenderingAttributes::SetNotifyForEachRender(bool notifyForEachRender_)
 {
     notifyForEachRender = notifyForEachRender_;
     Select(ID_notifyForEachRender, (void *)&notifyForEachRender);
+}
+
+void
+RenderingAttributes::SetTiledRendering(bool tiledRendering_)
+{
+    tiledRendering = tiledRendering_;
+    Select(ID_tiledRendering, (void *)&tiledRendering);
 }
 
 void
@@ -1417,10 +1468,10 @@ RenderingAttributes::GetAntialiasing() const
     return AAMode(antialiasing);
 }
 
-bool
+RenderingAttributes::MSAAAvailability
 RenderingAttributes::GetMSAAAvailable() const
 {
-    return MSAAAvailable;
+    return MSAAAvailability(MSAAAvailable);
 }
 
 int
@@ -1517,6 +1568,12 @@ bool
 RenderingAttributes::GetNotifyForEachRender() const
 {
     return notifyForEachRender;
+}
+
+bool
+RenderingAttributes::GetTiledRendering() const
+{
+    return tiledRendering;
 }
 
 int
@@ -1756,6 +1813,7 @@ RenderingAttributes::GetFieldName(int index) const
     case ID_stereoRendering:              return "stereoRendering";
     case ID_stereoType:                   return "stereoType";
     case ID_notifyForEachRender:          return "notifyForEachRender";
+    case ID_tiledRendering:               return "tiledRendering";
     case ID_tiledRenderingWidth:          return "tiledRenderingWidth";
     case ID_tiledRenderingHeight:         return "tiledRenderingHeight";
     case ID_scalableActivationMode:       return "scalableActivationMode";
@@ -1804,7 +1862,7 @@ RenderingAttributes::GetFieldType(int index) const
     switch (index)
     {
     case ID_antialiasing:                 return FieldType_enum;
-    case ID_MSAAAvailable:                return FieldType_bool;
+    case ID_MSAAAvailable:                return FieldType_enum;
     case ID_MSAASamples:                  return FieldType_int;
     case ID_FXAAOpt:                      return FieldType_att;
     case ID_orderComposite:               return FieldType_bool;
@@ -1820,6 +1878,7 @@ RenderingAttributes::GetFieldType(int index) const
     case ID_stereoRendering:              return FieldType_bool;
     case ID_stereoType:                   return FieldType_enum;
     case ID_notifyForEachRender:          return FieldType_bool;
+    case ID_tiledRendering:               return FieldType_bool;
     case ID_tiledRenderingWidth:          return FieldType_int;
     case ID_tiledRenderingHeight:         return FieldType_int;
     case ID_scalableActivationMode:       return FieldType_enum;
@@ -1868,7 +1927,7 @@ RenderingAttributes::GetFieldTypeName(int index) const
     switch (index)
     {
     case ID_antialiasing:                 return "enum";
-    case ID_MSAAAvailable:                return "bool";
+    case ID_MSAAAvailable:                return "enum";
     case ID_MSAASamples:                  return "int";
     case ID_FXAAOpt:                      return "att";
     case ID_orderComposite:               return "bool";
@@ -1884,6 +1943,7 @@ RenderingAttributes::GetFieldTypeName(int index) const
     case ID_stereoRendering:              return "bool";
     case ID_stereoType:                   return "enum";
     case ID_notifyForEachRender:          return "bool";
+    case ID_tiledRendering:               return "bool";
     case ID_tiledRenderingWidth:          return "int";
     case ID_tiledRenderingHeight:         return "int";
     case ID_scalableActivationMode:       return "enum";
@@ -2016,6 +2076,11 @@ RenderingAttributes::FieldsEqual(int index_, const AttributeGroup *rhs) const
     case ID_notifyForEachRender:
         {  // new scope
         retval = (notifyForEachRender == obj.notifyForEachRender);
+        }
+        break;
+    case ID_tiledRendering:
+        {  // new scope
+        retval = (tiledRendering == obj.tiledRendering);
         }
         break;
     case ID_tiledRenderingWidth:

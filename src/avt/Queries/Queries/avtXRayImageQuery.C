@@ -1169,6 +1169,68 @@ avtXRayImageQuery::SetOutputDir(const std::string &dir)
 }
 
 // ****************************************************************************
+//  Method: avtXRayImageQuery::ValidateAndNormalizeViewVectors
+//
+//  Purpose:
+//    Validate the view normal and up vectors, then normalize them before they
+//    are used to construct rays or written to metadata.
+//    Returns false after setting the query result message if the vectors are
+//    not valid.
+//
+//  Programmer: Justin Privitera
+//  Creation:   October 2, 2026
+//
+// ****************************************************************************
+
+bool
+avtXRayImageQuery::ValidateAndNormalizeViewVectors()
+{
+    // We treat extremely small vectors as zero so normalization does not
+    // amplify numerical noise into an arbitrary direction. The orthogonality
+    // tolerance is intentionally looser because view vectors are often copied
+    // from the UI with limited precision; rounded values that are effectively
+    // orthogonal can otherwise have a small non-zero dot product.
+    const double minVectorLength = 1e-12;
+    const double orthogonalityTolerance = 1e-3;
+
+    if (!(normal.length() > minVectorLength))
+    {
+        std::ostringstream err_oss;
+        err_oss << "ERROR: VisIt is unable to execute this query because "
+                << "the X Ray Image view normal vector has zero length.";
+        SetResultMessage(err_oss.str());
+        return false;
+    }
+
+    if (!(viewUp.length() > minVectorLength))
+    {
+        std::ostringstream err_oss;
+        err_oss << "ERROR: VisIt is unable to execute this query because "
+                << "the X Ray Image up vector (view_up or up_vector) has "
+                << "zero length.";
+        SetResultMessage(err_oss.str());
+        return false;
+    }
+
+    normal.normalize();
+    viewUp.normalize();
+
+    const double dot = normal.dot(viewUp);
+    const double absDot = fabs(dot);
+    if (absDot > orthogonalityTolerance)
+    {
+        std::ostringstream err_oss;
+        err_oss << "ERROR: VisIt is unable to execute this query because "
+                << "the X Ray Image view normal and up vectors are not "
+                << "orthogonal. They must be orthogonal.";
+        SetResultMessage(err_oss.str());
+        return false;
+    }
+
+    return true;
+}
+
+// ****************************************************************************
 //  Method: avtXRayImageQuery::Execute
 //
 //  Purpose:
@@ -1385,6 +1447,12 @@ avtXRayImageQuery::GetSecondaryVars(std::vector<std::string> &outVars)
 //    Justin Privitera, Fri Oct 17 16:39:39 PDT 2025
 //    Use new file_types array in lieu of file_protocols, which is now only
 //    used to specify the Blueprint file protocol.
+// 
+//    Justin Privitera, Mon Oct  5 14:06:38 PDT 2026
+//    Call ValidateAndNormalizeViewVectors() which requires 
+//    ConvertOldImagePropertiesToNew(); moved both of them up and out of the
+//    timer and object creation part of the function so that if something goes
+//    wrong, we end early so we avoid creating things and not cleaning them up.
 //
 // ****************************************************************************
 
@@ -1457,6 +1525,15 @@ avtXRayImageQuery::Execute(avtDataTree_p tree)
         }
     }
 
+    if (useOldView && !useNewView)
+    {
+        ConvertOldImagePropertiesToNew();
+    }
+    if (!ValidateAndNormalizeViewVectors())
+    {
+        return;
+    }
+
     int t1 = visitTimer->StartTimer();
 
     //
@@ -1469,8 +1546,6 @@ avtXRayImageQuery::Execute(avtDataTree_p tree)
 
     avtXRayFilter *filt = new avtXRayFilter;
 
-    if (useOldView && !useNewView)
-        ConvertOldImagePropertiesToNew();
     filt->SetImageProperties(normal, focus, viewUp, viewAngle, parallelScale,
         viewWidthOverride, nonSquarePixels, nearPlane, farPlane, imagePan, 
         imageZoom, perspective, imageSize);
@@ -2153,152 +2228,124 @@ avtXRayImageQuery::WriteArrays(vtkDataSet **leaves,
 #endif
 
 // ****************************************************************************
-//  Method: avtXRayImageQuery::WriteBlueprintImagingPlane
+//  Function: WriteBlueprintViewFrustumMesh
 //
 //  Purpose:
-//    Calculates imaging plane coords and writes them to blueprint output.
-//
-//  Programmer: Justin Privitera
-//  Creation:   November 14, 2022
-// 
-//  Modifications:
-//    Justin Privitera, Wed Dec  7 16:16:16 PST 2022
-//     - Added 5 new args that act as containers for various calculated vector 
-//    values.
-//     - Use the new Add3 inline function to reduce code lines. 
-// 
-//    Justin Privitera, Mon Dec 12 13:28:55 PST 2022
-//     - Use avtVectors.
-//     - Changed order and names of arguments.
-//     - Some calculations were lifted out of the function.
-//     - Calculated values are sent back up the call stack.
-// 
-//    Justin Privitera, Wed Mar 29 13:48:51 PDT 2023
-//    Leverage conduit's features to make the code more legible.
-//
-// ****************************************************************************
-#ifdef HAVE_CONDUIT
-void
-avtXRayImageQuery::WriteBlueprintImagingPlane(conduit::Node &data_out,
-                                              const std::string plane_name,
-                                              const double planeWidth,
-                                              const double planeHeight,
-                                              const avtVector &center,
-                                              const avtVector &left,
-                                              avtVector &llc,
-                                              avtVector &lrc,
-                                              avtVector &ulc,
-                                              avtVector &urc)
-{
-    // set up imaging plane coords
-    conduit::Node &plane_coords = data_out["coordsets"][plane_name + "_coords"];
-    plane_coords["type"] = "explicit";
-    plane_coords["values/x"].set(conduit::DataType::float64(4));
-    plane_coords["values/y"].set(conduit::DataType::float64(4));
-    plane_coords["values/z"].set(conduit::DataType::float64(4));
-    double *xvals = plane_coords["values/x"].value();
-    double *yvals = plane_coords["values/y"].value();
-    double *zvals = plane_coords["values/z"].value();
-
-    // set these values and send back up the callstack for use elsewhere
-    llc = center + (-1. * planeHeight) * viewUp +     planeWidth     * left;
-    lrc = center + (-1. * planeHeight) * viewUp + (-1. * planeWidth) * left;
-    ulc = center +     planeHeight     * viewUp +     planeWidth     * left;
-    urc = center +     planeHeight     * viewUp + (-1. * planeWidth) * left;
-    
-    // set x values    // set y values    // set z values
-    xvals[0] = llc.x;  yvals[0] = llc.y;  zvals[0] = llc.z;
-    xvals[1] = lrc.x;  yvals[1] = lrc.y;  zvals[1] = lrc.z;
-    xvals[2] = urc.x;  yvals[2] = urc.y;  zvals[2] = urc.z;
-    xvals[3] = ulc.x;  yvals[3] = ulc.y;  zvals[3] = ulc.z;
-
-    // set up imaging plane topo
-    conduit::Node &plane_topo = data_out["topologies"][plane_name + "_topo"];
-    plane_topo["type"] = "unstructured";
-    plane_topo["coordset"] = plane_name + "_coords";
-    plane_topo["elements/shape"] = "quad";
-    const int num_corners{4};
-    plane_topo["elements/connectivity"].set(conduit::DataType::int32(num_corners));
-    int *conn = plane_topo["elements/connectivity"].value();
-    for (int i = 0; i < num_corners; i ++) { conn[i] = i; }
-
-    // set up imaging plane trivial field
-    conduit::Node &plane_field = data_out["fields"][plane_name + "_field"];
-    plane_field["topology"] = plane_name + "_topo";
-    plane_field["association"] = "element";
-    plane_field["volume_dependent"] = "false";
-    plane_field["values"].set(conduit::DataType::float64(1));
-    conduit::float64 *field_vals = plane_field["values"].value();
-    field_vals[0] = 0;
-}
-#endif
-// ****************************************************************************
-//  Function: WriteBlueprintRayCornersMesh
-//
-//  Purpose:
-//    This function writes a mesh representing the ray corners used in the 
+//    This function writes a mesh representing the view frustum used in the 
 //    query to the blueprint output.
 //
 //  Programmer: Justin Privitera
-//  Creation:   December 09, 2022
+//  Creation:   November 04, 2026
 // 
 //  Modifications:
-//    Justin Privitera, Wed Mar 29 13:48:51 PDT 2023
-//    Leverage conduit's features to make the code more legible.
 //
 // ****************************************************************************
 #ifdef HAVE_CONDUIT
 void
-WriteBlueprintRayCornersMesh(conduit::Node &data_out,
-                             const avtVector &llc_near,
-                             const avtVector &llc_far,
-                             const avtVector &lrc_near,
-                             const avtVector &lrc_far,
-                             const avtVector &urc_near,
-                             const avtVector &urc_far,
-                             const avtVector &ulc_near,
-                             const avtVector &ulc_far)
+avtXRayImageQuery::WriteBlueprintViewFrustumMesh(conduit::Node &data_out,
+                                                 // lower left corners
+                                                 const avtVector &llc_near,
+                                                 const avtVector &llc_image,
+                                                 const avtVector &llc_far,
+                                                 // lower right corners
+                                                 const avtVector &lrc_near,
+                                                 const avtVector &lrc_image,
+                                                 const avtVector &lrc_far,
+                                                 // upper right corners
+                                                 const avtVector &urc_near,
+                                                 const avtVector &urc_image,
+                                                 const avtVector &urc_far,
+                                                 // upper left corners
+                                                 const avtVector &ulc_near,
+                                                 const avtVector &ulc_image,
+                                                 const avtVector &ulc_far)
 {
-    const int num_corners{4};
-    const int num_points{8};
+    const int num_points{15};
+    // 4 from view plane
+    // 4 from image plane
+    // 4 from far plane
+    // 1 from view center
+    // 1 from focus
+    // 1 from up point
 
-    // set up ray coords
-    conduit::Node &ray_corners_coords = data_out["coordsets"]["ray_corners_coords"];
-    ray_corners_coords["type"] = "explicit";
-    ray_corners_coords["values/x"].set(conduit::DataType::float64(num_points));
-    ray_corners_coords["values/y"].set(conduit::DataType::float64(num_points));
-    ray_corners_coords["values/z"].set(conduit::DataType::float64(num_points));
-    double *xvals_ray = ray_corners_coords["values/x"].value();
-    double *yvals_ray = ray_corners_coords["values/y"].value();
-    double *zvals_ray = ray_corners_coords["values/z"].value();
-                
-    // set x values             // set y values             // set z values
-    xvals_ray[0] = llc_near.x;  yvals_ray[0] = llc_near.y;  zvals_ray[0] = llc_near.z;
-    xvals_ray[1] = llc_far.x;   yvals_ray[1] = llc_far.y;   zvals_ray[1] = llc_far.z;
-    xvals_ray[2] = lrc_near.x;  yvals_ray[2] = lrc_near.y;  zvals_ray[2] = lrc_near.z;
-    xvals_ray[3] = lrc_far.x;   yvals_ray[3] = lrc_far.y;   zvals_ray[3] = lrc_far.z;
-    xvals_ray[4] = urc_near.x;  yvals_ray[4] = urc_near.y;  zvals_ray[4] = urc_near.z;
-    xvals_ray[5] = urc_far.x;   yvals_ray[5] = urc_far.y;   zvals_ray[5] = urc_far.z;
-    xvals_ray[6] = ulc_near.x;  yvals_ray[6] = ulc_near.y;  zvals_ray[6] = ulc_near.z;
-    xvals_ray[7] = ulc_far.x;   yvals_ray[7] = ulc_far.y;   zvals_ray[7] = ulc_far.z;
+    const int num_lines{22};
+    // 4 from view plane edges
+    // 4 from image plane edges
+    // 4 from far plane edges
+    // 4 from view to image plane corners
+    // 4 from image to far plane corners
+    // 1 from view center to focus
+    // 1 from view center to up point
 
-    // set up ray topo
-    conduit::Node &ray_corners_topo = data_out["topologies"]["ray_corners_topo"];
-    ray_corners_topo["type"] = "unstructured";
-    ray_corners_topo["coordset"] = "ray_corners_coords";
-    ray_corners_topo["elements/shape"] = "line";
-    ray_corners_topo["elements/connectivity"].set(conduit::DataType::int32(num_points));
-    int *conn = ray_corners_topo["elements/connectivity"].value();
-    for (int i = 0; i < num_points; i ++) { conn[i] = i; }
+    const avtVector view_center = nearPlane * normal + focus;
+    // multiplying by nearPlane ensures that the vectors are the same length
+    const avtVector up_point = view_center + std::abs(nearPlane) * viewUp;
 
-    // set up ray trivial field
-    conduit::Node &ray_corners_field = data_out["fields"]["ray_corners_field"];
-    ray_corners_field["topology"] = "ray_corners_topo";
-    ray_corners_field["association"] = "element";
-    ray_corners_field["volume_dependent"] = "false";
-    ray_corners_field["values"].set(conduit::DataType::float64(num_corners));
-    conduit::float64 *field_vals = ray_corners_field["values"].value();
-    for (int i = 0; i < num_corners; i ++) { field_vals[i] = 0; }
+    // set up camera coords
+    conduit::Node &camera_coords = data_out["coordsets"]["camera_coords"];
+    camera_coords["type"] = "explicit";
+    camera_coords["values/x"].set(conduit::DataType::float64(num_points));
+    camera_coords["values/y"].set(conduit::DataType::float64(num_points));
+    camera_coords["values/z"].set(conduit::DataType::float64(num_points));
+    conduit::float64_array xvals_camera = camera_coords["values/x"].value();
+    conduit::float64_array yvals_camera = camera_coords["values/y"].value();
+    conduit::float64_array zvals_camera = camera_coords["values/z"].value();
+
+    const avtVector camera_points[num_points] = {
+        // lower left corner
+        llc_near, llc_image, llc_far,
+        // lower right corner
+        lrc_near, lrc_image, lrc_far,
+        // upper right corner
+        urc_near, urc_image, urc_far,
+        // upper left corner
+        ulc_near, ulc_image, ulc_far,
+        // orientation helpers
+        focus, view_center, up_point
+    };
+
+    for (conduit::index_t i = 0; i < num_points; i ++)
+    {
+        xvals_camera[i] = camera_points[i].x;
+        yvals_camera[i] = camera_points[i].y;
+        zvals_camera[i] = camera_points[i].z;
+    }
+
+    // set up view frustum topo
+    conduit::Node &camera_topo = data_out["topologies"]["camera_topo"];
+    camera_topo["type"] = "unstructured";
+    camera_topo["coordset"] = "camera_coords";
+    camera_topo["elements/shape"] = "line";
+    // we need 2 points for every line
+    camera_topo["elements/connectivity"].set(conduit::DataType::int32(num_lines * 2));
+    conduit::int32_array conn_arr = camera_topo["elements/connectivity"].value();
+
+    const conduit::index_t conn_vals[num_lines * 2] = {
+        // near plane
+        0, 3,  3, 6,  6, 9,  9, 0,
+        // image plane
+        1, 4,  4, 7,  7, 10, 10, 1,
+        // far plane
+        2, 5,  5, 8,  8, 11, 11, 2,
+        // near plane to image plane
+        0, 1,  3, 4,  6, 7,  9, 10,
+        // image plane to far plane
+        1, 2,  4, 5,  7, 8,  10, 11,
+        // view center to focus and up point
+        13, 12,  13, 14
+    };
+
+    for (conduit::index_t i = 0; i < num_lines * 2; i ++)
+        conn_arr[i] = conn_vals[i];
+
+    // set up camera trivial field
+    conduit::Node &camera_field = data_out["fields"]["camera_field"];
+    camera_field["topology"] = "camera_topo";
+    camera_field["association"] = "element";
+    camera_field["volume_dependent"] = "false";
+    camera_field["values"].set(conduit::DataType::float64(num_lines));
+    conduit::float64_array field_vals = camera_field["values"].value();
+    for (conduit::index_t i = 0; i < num_lines; i ++) { field_vals[i] = 0; }
 }
 #endif
 
@@ -2315,6 +2362,9 @@ WriteBlueprintRayCornersMesh(conduit::Node &data_out,
 //  Modifications:
 //    Justin Privitera, Wed Mar 29 13:48:51 PDT 2023
 //    Leverage conduit's features to make the code more legible.
+// 
+//    Justin Privitera, Tue Nov 17 14:06:46 PST 2026
+//    The ray field is now directional.
 //
 // ****************************************************************************
 #ifdef HAVE_CONDUIT
@@ -2393,11 +2443,12 @@ avtXRayImageQuery::WriteBlueprintRaysMesh(conduit::Node &data_out,
     // set up ray trivial field
     conduit::Node &ray_field = data_out["fields"]["ray_field"];
     ray_field["topology"] = "ray_topo";
-    ray_field["association"] = "element";
+    ray_field["association"] = "vertex";
     ray_field["volume_dependent"] = "false";
-    ray_field["values"].set(conduit::DataType::float64(num_lines));
+    ray_field["values"].set(conduit::DataType::float64(num_points));
     conduit::float64 *field_vals = ray_field["values"].value();
-    for (int i = 0; i < num_lines; i ++) { field_vals[i] = i; }
+    for (int i = 0; i < num_lines; i ++) { field_vals[i] = 0; }
+    for (int i = num_lines; i < num_points; i ++) { field_vals[i] = 1; }
 }
 #endif
 
@@ -2405,7 +2456,7 @@ avtXRayImageQuery::WriteBlueprintRaysMesh(conduit::Node &data_out,
 //  Method: avtXRayImageQuery::WriteBlueprintImagingMeshes
 //
 //  Purpose:
-//    This function writes the various imaging meshes to the blueprint output.
+//    This function writes camera and rays meshes to the blueprint output.
 //    These meshes are specifically useful for visualizing where the x ray
 //    detector is looking and what it is looking at.
 //
@@ -2413,6 +2464,9 @@ avtXRayImageQuery::WriteBlueprintRaysMesh(conduit::Node &data_out,
 //  Creation:   December 09, 2022
 // 
 //  Modifications:
+//     Justin Privitera, Tue Nov 17 14:06:46 PST 2026
+//     This function now calculates corners and sends that information to
+//     functions that write rays and the view frustum camera mesh.
 //
 // ****************************************************************************
 #ifdef HAVE_CONDUIT
@@ -2440,33 +2494,51 @@ avtXRayImageQuery::WriteBlueprintImagingMeshes(conduit::Node &data_out,
     // calculate left vector by crossing normal with up vector
     avtVector left = viewUp.cross(normal);
 
-    // write the imaging planes
+    auto calculate_corners = [](const double planeWidth,
+                                const double planeHeight,
+                                const avtVector &center,
+                                const avtVector &left,
+                                const avtVector &viewUp,
+                                avtVector &llc,
+                                avtVector &lrc,
+                                avtVector &ulc,
+                                avtVector &urc)
+    {
+        llc = center + (-1. * planeHeight) * viewUp +     planeWidth     * left;
+        lrc = center + (-1. * planeHeight) * viewUp + (-1. * planeWidth) * left;
+        ulc = center +     planeHeight     * viewUp +     planeWidth     * left;
+        urc = center +     planeHeight     * viewUp + (-1. * planeWidth) * left;
+    };
 
-    // write near plane
+    // near plane corners
     center = nearPlane * normal + focus;
-    WriteBlueprintImagingPlane(data_out, "near_plane", nearWidth, nearHeight, 
-        center, left, llc_near, lrc_near, ulc_near, urc_near);
-
-    // write view plane
-    // we also send the focus vector as the center
-    WriteBlueprintImagingPlane(data_out, "view_plane", viewWidth, viewHeight, 
-        focus, left, llc_image, lrc_image, ulc_image, urc_image);
-
-    // write far plane
+    calculate_corners(nearWidth, nearHeight, center, left, viewUp,
+                      llc_near, lrc_near, ulc_near, urc_near);
+    // image plane corners
+    center = focus;
+    calculate_corners(viewWidth, viewHeight, center, left, viewUp,
+                      llc_image, lrc_image, ulc_image, urc_image);
+    // far plane corners
     center = farPlane * normal + focus;
-    WriteBlueprintImagingPlane(data_out, "far_plane", farWidth, farHeight, 
-        center, left, llc_far, lrc_far, ulc_far, urc_far);
+    calculate_corners(farWidth, farHeight, center, left, viewUp,
+                      llc_far, lrc_far, ulc_far, urc_far);
 
-    // write the ray meshes
-
-    WriteBlueprintRayCornersMesh(data_out,
-        llc_near, llc_far, lrc_near, lrc_far,
-        urc_near, urc_far, ulc_near, ulc_far);
-
+    // write the rays as a mesh
     WriteBlueprintRaysMesh(data_out,
         detectorWidth, detectorHeight, lrc_near,
         farDetectorWidth, farDetectorHeight, lrc_far,
         left);
+
+    // write the camera mesh
+    WriteBlueprintViewFrustumMesh(data_out,
+                                  // lower left corners
+                                  llc_near, llc_image, llc_far,
+                                  // lower right corners
+                                  lrc_near, lrc_image, lrc_far,
+                                  // upper right corners
+                                  urc_near, urc_image, urc_far,
+                                  // upper left corners
+                                  ulc_near, ulc_image, ulc_far);
 }
 #endif
 

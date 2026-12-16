@@ -201,11 +201,7 @@ avtDataRequest::avtDataRequest(const char *var, int ts,
     needNativePrecision = false;
     discTol = 0.01;
     flatTol = 0.05;
-#ifdef HAVE_BOOST
-    discMode = 1; // adaptive
-#else
-    discMode = 0; // uniform 
-#endif
+    discMode = 1; // adaptive, 0 == uniform
     discBoundaryOnly = false;
     passNativeCSG = false;
     transformVectorsDuringProject = true;
@@ -1779,21 +1775,15 @@ avtDataRequest::GetAdmissibleDataTypes() const
 //    Cyrus Harrison, Mon Jan 26 21:26:34 PST 2015
 //    Changed check from boost interval template lib to boost proper.
 //
+//    Cyrus Harrison, Thu Dec  3 08:53:53 PST 2026
+//    adaptive is now always available
+//
 // ****************************************************************************
 
 void
 avtDataRequest::SetDiscMode(int mode)
 {
     discMode = mode;
-#ifndef HAVE_BOOST
-    if (discMode == 1) // Adaptive
-    {
-        debug1 << "Adaptive not available. "
-                  "Missing boost interval template library. "
-                  "Overriding to Uniform." << endl;
-        discMode = 0;
-    }
-#endif
 };
 
 // ****************************************************************************

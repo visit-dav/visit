@@ -13,26 +13,29 @@
 #include <vtkSmartPointer.h>
 
 #include <LabelAttributes.h>
-#include <avtViewInfo.h>
 
 
 class vtkRenderer;
-class vtkTextMapper;
-class vtkTextProperty;
 
 // ****************************************************************************
 // Class: vtkLabelMapper
 //
 // Purpose:  vtk mapper for labels
-//   
 //
-// Programmer: Kathleen Biagas 
+//
+// Programmer: Kathleen Biagas
 // Creation:   April 13, 2017
 //
 // Modifications:
+//   Alister Maguire, Mon May 24 10:06:23 PDT 2021
+//   Added GetPositionScale.
 //
-//    Alister Maguire, Mon May 24 10:06:23 PDT 2021
-//    Added GetPositionScale.
+//   Kathleen Biagas, Tue Aug 4, 2026
+//   Removed zBufferWarningIssued.
+//
+//   Eric Brugger, Mon Sep 21 08:41:16 PDT 2026
+//   Replaced pointXForm with pointXFormImage and pointXFormTile to properly
+//   access the z-buffer with tiled rendering.
 //
 // ****************************************************************************
 
@@ -63,8 +66,8 @@ protected:
 
     void PopulateBinsWithCellLabels3D(vtkDataSet *, vtkRenderer *);
     void PopulateBinsWithNodeLabels3D(vtkDataSet *, vtkRenderer *);
-    void PopulateBinsHelper(vtkRenderer *, const unsigned char *, 
-                            const char *, const double *, vtkIdType, int, 
+    void PopulateBinsHelper(vtkRenderer *, const unsigned char *,
+                            const char *, const double *, vtkIdType, int,
                             const double *);
     void ClearZBuffer();
     void InitializeZBuffer(vtkDataSet *, vtkRenderer *, bool, bool);
@@ -78,14 +81,14 @@ protected:
                            vtkViewport *,
                            double *);
 
-    double                 pointXForm[4][4];
+    double                 pointXFormImage[4][4];
+    double                 pointXFormTile[4][4];
 
     int                    zBufferMode;
     float                 *zBuffer;
     int                    zBufferWidth;
     int                    zBufferHeight;
     float                  zTolerance;
-    static bool            zBufferWarningIssued;
 
 private:
     vtkLabelMapper(const vtkLabelMapper&) = delete;

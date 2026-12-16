@@ -90,7 +90,7 @@ function check_minimum_compiler_version()
    if [[ "$CXX_COMPILER" == "g++" ]] ; then
         VERSION=$(get_version_digits g++)
         echo "g++ version $VERSION"
-        gccv=8.1
+        gccv=10.3
         testvercomp $VERSION $gccv '<'
         if [[ $? == 0 ]] ; then
             echo "Need g++ version >= $gccv"
@@ -99,17 +99,17 @@ function check_minimum_compiler_version()
     elif [[ "$OPSYS" == "Darwin"  &&  "$CXX_COMPILER" == "clang++" ]] ; then 
         VERSION=$(get_version_digits clang++)
         echo "apple clang version $VERSION"
-        testvercomp $VERSION 5.0 '<'
+        testvercomp $VERSION 11.0 '<'
         if [[ $? == 0 ]] ; then
-            echo "Need clang++ version >= 5.0"
+            echo "Need clang++ version >= 11.0"
             exit 1
         fi
     elif [[ "$CXX_COMPILER" == "clang++" ]] ; then 
         VERSION=$(get_version_digits clang++)
         echo "clang version $VERSION"
-        testvercomp $VERSION 3.3 '<'
+        testvercomp $VERSION 14.0 '<'
         if [[ $? == 0 ]] ; then
-            echo "Need clang++ version >= 3.3"
+            echo "Need clang++ version >= 14.0"
             exit 1
         fi
     elif [[ "$CXX_COMPILER" == "icpc" ]] ; then 
@@ -118,9 +118,9 @@ function check_minimum_compiler_version()
             VERSION=$(icpc -v 2>&1 | grep "icpc.orig version" | cut -d' ' -f3 )
         fi
         echo "icpc version $VERSION"
-        testvercomp $VERSION 14.0 '<'
+        testvercomp $VERSION 2021.6.0 '<'
         if [[ $? == 0 ]] ; then
-            echo "Need icpc version >= 14.0"
+            echo "Need icpc version >= 2021.6.0"
             exit 1
         fi
     fi
@@ -384,10 +384,19 @@ function initialize_build_visit()
             export MACOSX_DEPLOYMENT_TARGET=13.0
         elif [[ ${VER_MAJOR} == 23 ]] ; then
             # keep 13 (ventura)
-            export MACOSX_DEPLOYMENT_TARGET=13.0 
+            export MACOSX_DEPLOYMENT_TARGET=13.0
         elif [[ ${VER_MAJOR} == 24 ]] ; then
             # keep 13 (ventura)
             export MACOSX_DEPLOYMENT_TARGET=13.0
+        elif [[ ${VER_MAJOR} == 25 ]] ; then
+            # use 15 (sequoia) (prior vers are eol)
+            export MACOSX_DEPLOYMENT_TARGET=15.0
+        elif [[ ${VER_MAJOR} == 26 ]] ; then
+            # use 15 (sequoia) (prior vers are eol)
+            export MACOSX_DEPLOYMENT_TARGET=15.0
+        elif [[ ${VER_MAJOR} == 27 ]] ; then
+            # use 15 (sequoia) (prior vers are eol)
+            export MACOSX_DEPLOYMENT_TARGET=15.0
         else
             echo "Unsupported Darwin major version, ${VER_MAJOR}."
             echo "Maybe add a new case for MACOSX_DEPLOYMENT_TARGET"
@@ -607,7 +616,7 @@ function initialize_build_visit()
     if [[ "$VISIT_FILE" != "" ]] ; then
         USE_VISIT_FILE="yes"
     fi
-    export VISIT_FILE=${VISIT_FILE:-"visit${VISIT_VERSION}.tar.gz"}
+    export VISIT_FILE=${VISIT_FILE:-"visit${VISIT_UL_VERSION}.src.tar.gz"}
 
     for (( bv_i=0; bv_i < ${#grouplibs_name[*]}; ++bv_i ))
     do
@@ -1052,7 +1061,8 @@ function run_build_visit()
                 tarball) VISIT_FILE="${arg}";;
                 thirdparty-path) THIRD_PARTY_PATH="${arg}";;
                 version) VISIT_VERSION="${arg}"
-                         VISIT_FILE="visit${VISIT_VERSION}.tar.gz";;
+                         VISIT_UL_VERSION=${VISIT_VERSION//./_}
+                         VISIT_FILE="visit${VISIT_UL_VERSION}.src.tar.gz";;
                 *) error "Unknown next_arg value '$next_arg'!"
             esac
             # Make sure we process the next option as an option and not an
@@ -1151,7 +1161,6 @@ function run_build_visit()
             --makeflags) next_arg="makeflags";;
             --cleanup) CLEANUP="yes";;
             --no-hostconf) DO_HOSTCONF="no";;
-            --no-boost) DO_BOOST="no";;
             --no-qt-silent) DO_QT_SILENT="no";;
             --parallel) parallel="yes"; DO_ICET="yes";;
             --prefix) next_arg="prefix";;

@@ -1483,11 +1483,18 @@ class LLDBDebugger(Debugger):
         super(LLDBDebugger, self).__init__(launcher)
 
     def Executable(self):
-        native_arm64 = subprocess.check_output(["sysctl", "-n", "hw.optional.arm64"]).decode().strip()
-        if native_arm64 == "1":
-            return ["arch", "-arm64", "lldb"]
-        else:
-            return ["lldb"]
+        # "arch -arm64" is a macOS-only mechanism for selecting the native
+        # architecture out of a universal binary; it doesn't apply (and
+        # "sysctl -n hw.optional.arm64" doesn't exist) on other platforms.
+        if self.launcher.os == "darwin":
+            try:
+                native_arm64 = subprocess.check_output(
+                    ["sysctl", "-n", "hw.optional.arm64"]).decode().strip()
+                if native_arm64 == "1":
+                    return ["arch", "-arm64", "lldb"]
+            except (subprocess.CalledProcessError, OSError):
+                pass
+        return ["lldb"]
 
     def CreateCommand(self, args):
         #lldb_args = ["process","launch","--tty","--"]
@@ -1956,6 +1963,12 @@ class DebugMallocDebugger(Debugger):
 #   Brad Whitlock, Tue Sep 12 12:26:50 PDT 2017
 #   Added Cinema.
 #
+#   Eric Brugger, Fri Oct 16 14:10:59 PDT 2026
+#   Remove argumnents related to hardware accelerated parallel rendering.
+#
+#   Justin Privitera, Wed Nov  4 15:37:10 PST 2026
+#   Allow launcher-generated arguments to be inserted before "-s script.py".
+#
 ###############################################################################
 
 class GeneralArguments(object):
@@ -1993,7 +2006,6 @@ class GeneralArguments(object):
         self.setupenv = 0
         self.nowin = 0
         self.threads = 0
-        self.hw_accel = False
         self.osmesa   = False
         self.hosttoip = False
         self.startdir = None
@@ -2089,14 +2101,14 @@ class GeneralArguments(object):
         else:
             self.arguments = self.arguments + [args[i]]
         # snoop this without affecting any other parsing
-        if not self.hw_accel and "-hw-accel" in args:
-            self.hw_accel = True
-        # snoop this without affecting any other parsing
         if "-osmesa" in args:
             self.osmesa = True
         return n
 
-    def ProduceArguments(self, parallel):
+    def ProduceArguments(self, parallel, pre_script_args = None):
+        if pre_script_args == None:
+            pre_script_args = []
+
         args = []
         if self.dv:
             args = args + ["-dv"]
@@ -2115,6 +2127,7 @@ class GeneralArguments(object):
             nowin_not_added = 0
 
         args = args + self.arguments
+        args = args + pre_script_args
 
         if self.scriptfile != None:
             args = args + ["-s", self.scriptfile]
@@ -2140,6 +2153,12 @@ class GeneralArguments(object):
         args = args + self.scriptarguments
 
         return args
+
+    def AddArgumentsBeforeScript(self, args, extra_args):
+        for i in range(len(args)):
+            if args[i] == "-s":
+                return args[:i] + extra_args + args[i:]
+        return args + extra_args
 
     def GetIPAddress(self, hostname):
         if not self.hosttoip:
@@ -2615,35 +2634,21 @@ class MainLauncher(object):
     # Date: Fri May 25 10:48:41 PDT 2012
     #
     # Modifications:
+    #   Eric Brugger, Fri Oct 16 13:30:25 PDT 2026
+    #   I modified the logging to use tracker.
     #
     ############################################################################
 
     def Logging(self, args):
         if self.logging and self.generalArgs.exe_name in self.loggedComponents:
-            user_info = self.username()
-            host_info = self.hostname().split(".")[0]
-            date_info = time.asctime()
-            cs_info = ""
-            if self.generalArgs.clientserver:
-                cs_info = "client/server"
-            info = " ".join([user_info, host_info, date_info, cs_info])+"\n"
-
-            # Read in the existing data. (TODO: change to open for append)
-            filename = os.path.join(self.visitdir, "usagelog")
-            lines = []
-            try:
-                lines = open(filename, "rt").readlines() + [info]
-            except (OSError, IOError):
-                lines = [info]
-
-            # Write out the new data.
-            try:
-                f = open(filename, "wt")
-                for line in lines:
-                    f.write(line)
-                f.close()
-            except (OSError, IOError):
-                self.error("Could not write usagelog.")
+            tracker = os.path.join(os.sep, "usr", "apps", "tracker", "bin", "tracker")
+            if os.path.exists(tracker):
+                args = [tracker]
+                args = args + ["-n", "visit"]
+                args = args + ["-v", self.visitver]
+                p = subprocess.Popen(args,
+                                     universal_newlines=True)
+                p.communicate()
 
     ############################################################################
     # Method: PrintUsage
@@ -2955,6 +2960,9 @@ class MainLauncher(object):
     #   Cyrus Harrison, Fri Feb  1 17:02:02 PST 2013
     #   Use mpiexe on OSX 10.6 and beyond.
     #
+    #   Justin Privitera, Wed Nov  4 15:37:10 PST 2026
+    #   Default -np to 1 when -nn is specified without -np.
+    #
     ############################################################################
 
     def ConsistencyCheck(self):
@@ -2970,6 +2978,9 @@ class MainLauncher(object):
                 self.parallelArgs.launch = "mpiexec"
             else:
                 self.parallelArgs.launch = "mpirun"
+
+        if self.parallelArgs.nn != None and self.parallelArgs.np == None:
+            self.parallelArgs.np = "1"
 
     ############################################################################
     # Method: SourceEnvScript
@@ -3218,6 +3229,10 @@ class MainLauncher(object):
     #   Mark C. Miller, Tue May 26 16:32:50 PDT 2026
     #   As a precaution, disable HDF5 file locking via HDF5_USE_FILE_LOCKING
     #   env. variable.
+    #
+    #   Kathleen Biagas, Mon Oct 26, 2026
+    #   Unset MPICH_GPU_SUPPORT_ENABLED.
+    #
     ############################################################################
 
     def SetupEnvironment(self):
@@ -3292,6 +3307,9 @@ class MainLauncher(object):
         # Unset QT_SCALE_FACTOR
         UNSETENV("QT_SCALE_FACTOR")
 
+        # Unset MPICH_GPU_SUPPORT_ENABLED
+        UNSETENV("MPICH_GPU_SUPPORT_ENABLED")
+
         # Turn off trapping of floating point exceptions.
         SETENV("TRAP_FPE", "")
 
@@ -3364,7 +3382,7 @@ class MainLauncher(object):
             #
             if ( (self.generalArgs.osmesa) or
                  (self.generalArgs.exe_name == "viewer" and self.generalArgs.nowin == 1) or
-                 (self.generalArgs.exe_name.startswith("engine") and not self.generalArgs.hw_accel)):
+                 (self.generalArgs.exe_name.startswith("engine")) ):
                 SETENV("VTK_DEFAULT_OPENGL_WINDOW","vtkOSOpenGLRenderWindow")
                 # osmesa will be in visit's lib dir, make sure this is in LD_LIBRARY_PATH
                 SETENV("LD_LIBRARY_PATH", self.joinpaths([self.visitlibdir, GETENV("LD_LIBRARY_PATH")]))
@@ -3472,23 +3490,30 @@ class MainLauncher(object):
     # Date: Fri May 25 10:48:41 PDT 2012
     #
     # Modifications:
+    #   Teo Boutin, Thu Nov 26 13:12:46 CET 2026
+    #   Print a warning instead of failing when the directories can not be
+    #   created, e.g. when HOME is not accessible.
     #
     ############################################################################
 
     def MakeUserDirectories(self, pluginver, supportedarches):
+        # These directories only hold the private plugins of the user: VisIt
+        # runs without them, so failing to create them (e.g. HOME not
+        # accessible or read-only) is not fatal.
         home = GETENV("HOME")
         if home != "":
             for archdir in supportedarches:
-                root = home
-                for subdir in (".visit", pluginver, archdir, "plugins"):
-                    path = os.path.join(root, subdir)
-                    if not os.path.exists(path):
-                        os.mkdir(path)
-                    root = path
+                root = os.path.join(home, ".visit", pluginver, archdir, "plugins")
                 for p in self.plugincategories:
                     path = os.path.join(root, p)
-                    if not os.path.exists(path):
-                        os.mkdir(path)
+                    try:
+                        if not os.path.isdir(path):
+                            os.makedirs(path)
+                    except OSError as e:
+                        # Another VisIt process may have just created it.
+                        if not os.path.isdir(path):
+                            self.warning("Could not create %s: %s" % (path, e))
+                            return
 
     ############################################################################
     # Method: SetStartDir
@@ -3841,6 +3866,10 @@ VisIt does not recognize your terminal application so it will ignore the -newcon
     #   Unset the Python environment variables if using flux to
     #   avoid conflicts between our Python and the system Python.
     #
+    #   Justin Privitera, Wed Nov  4 15:37:10 PST 2026
+    #   Keep generated VisIt arguments before "-s script.py" so script arguments
+    #   remain script-only.
+    #
     ############################################################################
 
     def Launch(self):
@@ -3926,10 +3955,10 @@ VisIt does not recognize your terminal application so it will ignore the -newcon
                     self.error("Can't launch using %s. %s" % (self.parallelArgs.launch, e.strerror))
         else:
             args = [os.path.join(self.visitbindir, self.generalArgs.exe_name)]
-            args = args + self.generalArgs.ProduceArguments(0)
-            args = args + self.generalArgs.ConnectionArguments(0)
+            pre_script_args = self.generalArgs.ConnectionArguments(0)
             if self.generalArgs.exe_name in self.clientPrograms:
-                args = args + self.parallelArgs.ProduceArguments(1)
+                pre_script_args = pre_script_args + self.parallelArgs.ProduceArguments(1)
+            args = args + self.generalArgs.ProduceArguments(0, pre_script_args)
 
             # Save the first argument.
             arg0 = args[0]
@@ -3943,7 +3972,7 @@ VisIt does not recognize your terminal application so it will ignore the -newcon
                 # we rely on OSAScript to run a new console.
                 ret = 0
             elif self.NoRun():
-                args = args + ["-dir", self.visithome]
+                args = self.generalArgs.AddArgumentsBeforeScript(args, ["-dir", self.visithome])
                 self.message("# SET ENVIRONMENT VARIABLES:", file=sys.stdout)
                 self.PrintEnvironmentShell("csh" in GETENV("SHELL"))
                 self.message("\n# RUN USING:\n" + self.QuoteArguments(args) + "\n", file=sys.stdout)

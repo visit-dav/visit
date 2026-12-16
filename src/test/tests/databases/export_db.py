@@ -59,6 +59,17 @@
 #
 #    Eric Brugger, Mon May 1 15:28:30 PST 2023
 #    Added HTG export test.
+# 
+#    Justin Privitera, Wed Aug 19 09:07:01 PDT 2026
+#    Now that color export was made default for the OBJ writer, I turned it
+#    off here to restore the previous behavior of this test. There is a bug
+#    currently with reading the exported colors from OBJ files written with
+#    our writer.
+# 
+#    Justin Privitera, Fri Oct 30 19:28:59 PDT 2026
+#    Added a test for writing Tecplot files when there are bad characters in
+#    the db comment. This ensures that the Tecplot writer will safely remove
+#    these characters.
 #
 # ----------------------------------------------------------------------------
 import time
@@ -170,7 +181,15 @@ def export_and_plot(e, v, a, count, usingWriteGroups):
         e.db_type = f
         e.db_type_fullname = f + "_1.0"
         e.filename = export_name
-        ExportDatabase(e)
+        if f == "WavefrontOBJ":
+            # this conditional can be removed when
+            # https://github.com/visit-dav/visit/issues/21108
+            # is addressed
+            opts = GetExportOptions("WavefrontOBJ")
+            opts["Output colors"] = 0 # turn colors off
+            ExportDatabase(e, opts)
+        else:
+            ExportDatabase(e)
         time.sleep(1)
 
     # now attempt to read the exported files
@@ -591,6 +610,33 @@ def test_htg():
 
     DeleteAllPlots()
 
+def test_tecplot_title_quotes():
+    TestSection("Test Tecplot export of a database comment containing quotes.")
+    db = data_path("silo_db_comment", "timestep0.silo")
+    OpenDatabase(db)
+    AddPlot("Pseudocolor", "mass")
+    DrawPlots()
+
+    e = ExportDBAttributes()
+    e.db_type = "Tecplot"
+    e.filename = "silo_db_comment"
+    e.variables = ("default")
+    ExportDatabase(e)
+    time.sleep(1)
+
+    firstLine = open("silo_db_comment.tec").readline().rstrip()
+    prefix = "TITLE = \""
+    if firstLine.startswith(prefix) and firstLine.endswith("\""):
+        title = firstLine[len(prefix):-1]
+    else:
+        title = firstLine
+
+    TestValueEQ("Tecplot_file_info_0", "\"" in title, False)
+    TestValueEQ("Tecplot_file_info_1", "TITLE = 'None'" in firstLine, True)
+
+    DeleteAllPlots()
+    CloseDatabase(db)
+
 def main():
     test0()
     test1()
@@ -605,7 +651,7 @@ def main():
     test_bov()
     test_vtk_tetrahedralize()
     test_htg()
+    test_tecplot_title_quotes()
 
 main()
 Exit()
-

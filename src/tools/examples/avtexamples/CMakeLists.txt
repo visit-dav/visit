@@ -29,7 +29,6 @@
 #   Remove untested, unused EGL logic.
 #
 #****************************************************************************
-return()
 
 set(avtexamples_COMMON_DEPENDS
     ${engine_ser_exe_IDatabase}
@@ -95,6 +94,7 @@ visit_add_executable(
                 avtview
                 avtviswindow_ser
                 avtwriter_ser
+                engine_ser
     FOLDER      tools/examples/networkManager)
 
 # qvtkopenglExample
@@ -114,6 +114,8 @@ visit_add_executable(
                 VTK::InteractionStyle
                 VTK::RenderingOpenGL2
     FOLDER      tools/examples/avtexamples)
+
+set_target_properties(qvtkopenglExample PROPERTIES AUTOMOC ON)
  
 # qtvtkExample
 visit_add_executable(
@@ -133,3 +135,4 @@ visit_add_executable(
                 VTK::RenderingOpenGL2
     FOLDER      tools/examples/avtexamples)
 
+set_target_properties(qtvtkExample PROPERTIES AUTOMOC ON)

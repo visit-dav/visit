@@ -3,31 +3,60 @@
 Rendering Options Window
 ------------------------
 
-The **Rendering options** window (shown in
-:numref:`Figure %s<Preferences-RenderingOptionsBasic>`) contains controls
-that set global options that affect how the plots in the active visualization
-window are drawn, as well as, look at information related to the performance
-of the graphics hardware VisIt_ is running on. The **Rendering options**
-window can be brought up by selecting **Rendering** from the **Main** window's
-**Preferences** menu. The **Rendering options** window contains three tabs.
+The **Rendering options** window (shown in :numref:`Figure %s<Preferences-RenderingOptionsBasic>`) contains controls that set global options that affect how the plots in the active visualization window are drawn, as well as, look at information related to the performance of the graphics hardware VisIt_ is running on.
+The **Rendering options** window can be brought up by selecting **Rendering** from the **Main** window's **Preferences** menu.
+The **Rendering options** window contains six tabs.
 The **Basic** tab contains basic rendering options, the **Advanced** tab
 contains advanced rendering options, and the **Information** tab contains
 information about the rendering performance of the graphics hardware VisIt_
 is running on.
+The **Antialising**, **OSPRay** and **ANARI** tabs contains the options specific to those features.
 
 Basic Rendering Options
 ~~~~~~~~~~~~~~~~~~~~~~~
 
-The **Antialiasing**, and **Specular lighting** options are covered in the
-:ref:`Making It Pretty<Rendering Options>` chapter.
-
 .. _Preferences-RenderingOptionsBasic:
 
-.. figure:: images/RenderingOptionsBasic.png
+.. figure:: images/Rendering_basic.png
 
     The basic rendering options
 
 
+Depth peeling
+"""""""""""""
+
+A multipass order-independent method of determining visibility of primitives when transparent objects are in the scene.
+The **Occlusion ratio** defines the threshold under which the algorithm stops to iterate over peel layers.
+The **Max number of Peels** defines the maximum number of peeling layers.
+A special value of 0 means no maximum limit.
+
+When **Depth Peeling** is not enabled, standard camera-order sorting of primitives is used.
+
+Compositer Settings
+"""""""""""""""""""
+
+For block stuctured domain decomposition, **Ordered Compositing**  eliminates the need for a global parallel camera order geometry sort when rendering translucent geometry.
+When combined with depth peeling all geometry sorting is eliminated.
+
+**Depth Compositer Threads** sets the number of threads that process communication streams during depth compositing.
+
+
+**Depth Compositer Blocking** sets the block size used for streaming communication during depth compositing.
+Images are split into blocks of this size and streamed out.
+Incoming streams are processed in the background using compositing threads.
+
+**Alpha Compositer Threads** sets the number of threads that process communication streams during alpha compositing.
+
+**Alpha Compositer Blocking** sets the block size used for streaming communication during alpha compositing.
+Images are split into blocks of this size and streamed out.
+Incoming streams are processed in the background using compositing threads.
+
+
+Multi resolution for 2d AMR data
+""""""""""""""""""""""""""""""""
+
+When rendering data from a 2d AMR database, only patches with cells larger than the **Smallest cell** size will be rendered within the viewing window.
+This improves both rendering and I/O performance since only patches that have cells larger than the **Smallest cell** that are visible will be read and rendered.
 
 Stereo images
 """""""""""""
@@ -60,6 +89,19 @@ under the **Stereo** check box.
 
     Some various stereo image types
 
+
+Specular lighting
+"""""""""""""""""
+
+The **Specular lighting** options are covered in the :ref:`Making It Pretty<Rendering Options>` chapter.
+
+
+Antialiasing
+~~~~~~~~~~~~
+
+The **Antialiasing** options are covered in the :ref:`Making It Pretty<Rendering Options>` chapter.
+
+
 Advanced Rendering Options
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -68,7 +110,7 @@ The **Shadows**, and **Depth Cueing** options are covered in the
 
 .. _Preferences-RenderingOptionsAdvanced:
 
-.. figure:: images/RenderingOptionsAdvanced.png
+.. figure:: images/Rendering_advanced.png
 
     The advanced rendering options
 
@@ -116,16 +158,34 @@ To change the scalable rendering mode, click on either the **Auto**,
 **Always** or **Never** radio boxes under the **Use scalable rendering**
 label.
 
+Compress images
+"""""""""""""""
+
+Compress images or geometry that are sent from the engine to the viewer.
+
+Compact domains
+"""""""""""""""
+
+Compact multiple data sets into a single data set.
+This applies to each plot in the window and reduces the data sent from the engine to the viewer when not in scalable rendering mode.
+
+Apply color using textures
+""""""""""""""""""""""""""
+
+Color a surface by applying a one dimensional texture map for the colors.
+When turned off, vertex color is used and colors are interpolated after being mapped.
+
+
 Tiled rendering
 """""""""""""""
 
 .. _Preferences-TiledRendering:
 
 VisIt_ will render images in a tiled manner when the image size exceeds the tiled image size.
-Tiled rendering is always enabled with a default tile width and height of 2048.
-Tiled rendering is always enabled because the underlying rendering library used by VisIt_ stops working properly somewhere between an image width and height of 8192 and 16384.
-This avoids that issue.
+Tiled rendering is enabled with the **Tiled rendering** radio box.
+The default tile width and height are 2048 with a minimum of 100 and a maximum of 8192.
 
+Tiled rendering only works when scalable rendering is also enabled.
 Tiled rendering is only used when saving images.
 It is not used when displaying images on the screen.
 
@@ -134,24 +194,37 @@ There are a few limitations of tiled rendering.
 * Anti-aliasing doesn't work properly with tiling.
   When using FXAA (Fast Approximate Anti-Aliasing), each tile will be independently anti-aliased resulting in artifacts along tile boundaries.
   Typically, those artifacts are not visible.
-* Points may not extend across tile boundaries when using the "Point" point type.
+* Points may not extend across tile boundaries when using the **Point** point type.
   All other point types work fine.
 * Horizontal or vertical lines that align exactly with tile boundaries may not be visible.
 * Points that are exactly on tile boundaries may not be visible.
 * Any rendering that involves OSPRay doesn't work properly with tiled rendering.
+
+OSPRay Rendering
+~~~~~~~~~~~~~~~~
+
+.. _Preferences-Rendering_ospray:
+
+.. figure:: images/Rendering_ospray.png
+
+    OSPRay rendering options
 
 ANARI Rendering
 ~~~~~~~~~~~~~~~
 
 .. _Preferences-AnariRenderingOptions:
 
-.. figure:: images/AnariRenderingOptions.png
+.. figure:: images/Rendering_anari.png
 
     ANARI rendering options
 
-If VisIt_ is built with `ANARI <https://www.khronos.org/api/index_2017/anari/>`_ support by using the ``--anari`` option when building from source, the **ANARI rendering** section will appear in the **Rendering options** window under the **Advanced** tab.
-Once **Anari Rendering** is enabled, all surface rendering will be done using ANARI.
+If VisIt_ is built with `ANARI <https://www.khronos.org/api/index_2017/anari/>`_ support by using the ``--anari`` option when building from source, the **ANARI rendering** section will appear in the **Rendering options** window under the **Advanced** tab. 
+Once **Anari Rendering** is enabled, all surface rendering will be done using ANARI. 
 This section contains options for controlling the ANARI rendering system.
+
+ANARI rendering follows a client-server model: the settings in this window are configured in the GUI, but it is the connected :ref:`compute engine<ComputeEngines>` that actually creates the ANARI device and performs the rendering. 
+The GUI and viewer never load an ANARI back-end themselves, so this feature works even when the machine running the GUI has no ANARI back-ends installed, as is often the case when using a remote engine on an HPC cluster. 
+See `ANARI Rendering and the Compute Engine`_ below for details.
 
 Back-end
 """"""""
@@ -165,6 +238,34 @@ A list of supported back-ends and publicly available applications using ANARI ca
     ANARI back-ends are a software construct.
     Because ANARI abstracts away the details of an entire rendering system, the underlying hardware which a back-end may use is entirely up to the implementation.
     Please read your vendor's back-end documentation to see what parameters are available to configure and what underlying hardware is both available and used to render frames.
+
+Default back-ends searched
+'''''''''''''''''''''''''''
+
+The **Back-end** list is built by having the compute engine try to load a known set of ANARI back-end libraries and reporting back only the ones that loaded successfully. 
+The compute engine currently checks for the following back-ends by their ANARI library name:
+
+* ``helide`` -- the CPU reference back-end included with the ANARI SDK
+* ``visrtx`` -- `NVIDIA VisRTX <https://github.com/NVIDIA/VisRTX/>`_, a GPU ray tracing back-end
+* ``ospray`` -- `Intel OSPRay <https://github.com/ospray/anari-ospray/>`_
+
+A back-end only appears in the **Back-end** list if its library can actually be found and loaded on the machine running the compute engine. 
+Back-ends that are not installed, or whose dependent hardware/driver/SDK is unavailable, are silently omitted rather than shown as an error. 
+Each of these names corresponds to a shared library named ``libanari_library_<name>.so`` on Linux (``.dylib`` on macOS, ``anari_library_<name>.dll`` on Windows).
+This lookup depends on the back-ends being found through the system library search paths (or referenced through **ANARI_LIBRARY**, described next).
+
+ANARI_LIBRARY
+'''''''''''''
+
+In addition to the back-ends listed above, the compute engine also checks the **ANARI_LIBRARY** environment variable.
+If it is set, its value is treated as the name of an additional ANARI library to try loading (for example, ``export ANARI_LIBRARY=barney``), using the same library naming convention and search path described above. 
+If that library loads successfully, it is added to the **Back-end** list alongside whichever of the built-in known back-ends were also found. 
+It does not replace or hide the others. This makes it possible to make a back-end available that is not one of the built-in known names, without having to modify or rebuild VisIt_.
+
+.. important::
+    **ANARI_LIBRARY** is read by the **compute engine** process, not the GUI or viewer, since the engine is the process that actually loads ANARI back-ends and renders. 
+    Setting **ANARI_LIBRARY** in your desktop/GUI environment has no effect. 
+    **ANARI_LIBRARY** must be set in the environment the compute engine itself is launched in (for example, in a host profile's launch environment, a job script, or the shell that starts the engine).
 
 Back-end Subtype
 """"""""""""""""
@@ -187,12 +288,53 @@ These options are specific to the **Back-end** and **Renderer** you are using an
 Hovering the mouse over the option label will show you a tooltip with more information.
 For more detailed information on the options, please refer to the vendor's documentation.
 
+ANARI Rendering and the Compute Engine
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. _Preferences-AnariRenderingEngine:
+
+Because ANARI abstracts an entire rendering system, its back-end libraries can depend on specific hardware, drivers, or SDKs (for example, an NVIDIA GPU and OptiX for the VisRTX back-end).
+The GUI and viewer are not guaranteed to have any of this available, particularly when connecting to a remote or HPC compute engine from a laptop or workstation, so only the **compute engine** ever creates a real ANARI device.
+The GUI and viewer only store and forward your ANARI settings since they do not render with ANARI and do not need any ANARI back-ends installed to do so.
+
+This also means that the **Back-end**, **Back-end Subtype**, **Renderer**, and **Other Options** choices offered in this window are populated by asking the currently connected compute engine which libraries, subtypes, renderers, and parameters it has available, rather than by inspecting the local machine. 
+If you change which compute engine you are connected to, these lists reflect the newly connected engine, and may differ from what was available on a previously connected engine.
+
+ANARI Rendering with Parallel Engines
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. _Preferences-AnariRenderingParallel:
+
+When a :ref:`compute engine<ComputeEngines>` is running in parallel across multiple processors, ANARI rendering follows VisIt_'s normal parallel rendering model where each processor renders only the portion of the data it owns, and the resulting images are combined into the single image shown in the viewer. 
+Enabling **Anari Rendering** changes how each processor draws its local portion of the data, but it does not change how those pieces are combined, so no additional configuration is needed to use ANARI rendering in parallel.
+
+A few nuances of this are worth knowing about, especially on clusters where nodes may not be identically configured:
+
+* Each processor independently loads its own ANARI back-end and creates its own ANARI device.
+  On GPU-based back-ends (such as VisRTX), this means each processor sharing a GPU also shares that GPU's memory and compute resources. 
+  Running many processors per GPU-equipped node can increase memory pressure and reduce performance compared to fewer processors per GPU.
+* The **Back-end**, **Back-end Subtype**, **Renderer**, and **Other Options** lists described in `ANARI Rendering and the Compute Engine`_ are populated using information from only the first processor (processor 0) of the parallel engine, even though every processor is capable of reporting this information independently. 
+  On a cluster where all nodes are configured identically this makes no difference, but if the engine is running across heterogeneous nodes (for example, only some nodes have the GPU or driver a back-end requires), the options shown in the GUI reflect only processor 0's capabilities and may not be available on every processor.
+  If ANARI rendering fails unexpectedly in this situation, verify that the selected back-end is actually available on all nodes the engine is running on, not just the node running processor 0.
+
+ANARI Rendering and Volume Plots
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. _Preferences-AnariRenderingVolumeConflict:
+
+.. warning::
+    Enabling **Anari Rendering** here replaces VisIt_'s entire rendering pipeline for the visualization window and not just the surface plots in it.
+    If the window also contains a Volume plot using the **Serial** or **OSPRay** rendering method, that Volume plot will not be volume rendered while **Anari Rendering** is enabled here, since those methods draw the volume as ordinary 3D geometry, which ANARI has no way to represent.
+    The Volume plot's other rendering methods (**Parallel**, **Compositing**, **Integration**, **SLIVR**, and **ANARI Rendering**) render the volume to an off-screen image and composite it into the final picture instead, so they are unaffected and can be freely combined with **Anari Rendering** here.
+    See :ref:`ANARI rendering method<VolumePlot-AnariSurfaceConflict>` in the Volume plot chapter for details. 
+    To use **Serial** or **OSPRay** volume rendering, disable **Anari Rendering** here or switch the Volume plot to one of the image-based rendering methods.
+
 Rendering Information
 ~~~~~~~~~~~~~~~~~~~~~
 
-.. _Preferences-RenderingOptionsInformation:
+.. _Preferences-Rendering_info:
 
-.. figure:: images/RenderingOptionsInformation.png
+.. figure:: images/Rendering_info.png
 
     The rendering information
 

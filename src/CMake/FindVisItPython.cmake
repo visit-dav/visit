@@ -112,6 +112,9 @@
 #   what we don't want instead of PATTERN to include what we do want, since
 #   the latter always seems to include everything, not just the PATTERNs.
 #
+#   Kathleen Biagas, Thur Aug 20, 2026
+#   Add call to generate_lib_setup_cmake.
+#
 #****************************************************************************/
 
 # - Find python libraries
@@ -186,9 +189,10 @@ if(Python3_FOUND)
                            ITEMS Python3::Python Python3::Interpreter
                            SIMPLE_INCLUDE true)
 
-    set(fname ${VISIT_BINARY_DIR}/SetupPYTHON.cmake)
+    get_lib_setup_cmake_input_file(fname "PYTHON")
     file(APPEND ${fname} "\nset(PYTHON_LIBRARY Python3::Python)\n")
     file(APPEND ${fname} "set(PYTHON_EXECUTABE Python3::Interpreter)\n\n")
+    generate_lib_setup_cmake(NAME "PYTHON")
 else()
     message("Python3 not found")
 endif()
@@ -288,8 +292,11 @@ FUNCTION(PYTHON_ADD_PIP_SETUP)
     # there isn't a reliable way to only delete it when visit_flow_vpe
     # calls this function. So, go ahead and add it to all the pip installs
     # the 'rm -rf' will not error out if the dir doesn't exist
+    #
+    # note: as of pip 26.3, `-V` will cause install command to fail
+    #       change to `-v` (intended argument)
     add_custom_command(OUTPUT ${stamp}
-            COMMAND ${PYTHON_EXECUTABLE} -m pip install . -V --upgrade
+            COMMAND ${PYTHON_EXECUTABLE} -m pip install . -v --upgrade
             --disable-pip-version-check --no-warn-script-location
             --target "${abs_dest_path}"
             COMMAND ${CMAKE_COMMAND} -E rm -rf ${CMAKE_CURRENT_SOURCE_DIR}/build

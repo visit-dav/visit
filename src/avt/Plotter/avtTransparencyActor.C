@@ -1768,6 +1768,12 @@ avtTransparencyActor::SetUpActor(void)
 //    Kathleen Biagas, Tue Jul 12 13:46:14 MST 2016
 //    Retrieved and preserve stored actor's visibility state.
 //
+//    Kathleen Biagas, Tue Dec 8, 2026
+//    Do not call 'SetInputData' on 'mapper' as it is owned by the plot.
+//    Instead, send input to 'MapScalars' calls on that mapper.
+//    This fixes a bug where changing opacity to < 1 then changing it back
+//    to 1 would mess up the lighting in the plot.
+//
 // ****************************************************************************
 
 void
@@ -1910,7 +1916,6 @@ avtTransparencyActor::PrepareDataset(size_t input, size_t subinput)
         gf->Update();
         pd = gf->GetOutput();
     }
-    mapper->SetInputData(pd);
 
     //
     // Create the output dataset that we will be creating an RGBA field for.
@@ -1969,7 +1974,7 @@ avtTransparencyActor::PrepareDataset(size_t input, size_t subinput)
             // but the divergence from what we are doing compared to what VTK is
             // doing is something to be aware of.
             double opacity = actor->GetProperty()->GetOpacity();
-            vtkUnsignedCharArray *colors = mapper->MapScalars(opacity);
+            vtkUnsignedCharArray *colors = mapper->MapScalars(pd, opacity);
 
             colors->SetName("Colors");
             prepDS->GetPointData()->AddArray(colors);
@@ -2048,7 +2053,7 @@ avtTransparencyActor::PrepareDataset(size_t input, size_t subinput)
             unsigned char *ptr = (unsigned char *) colors->GetVoidPointer(0);
             double opacity = actor->GetProperty()->GetOpacity();
             unsigned char *buff = 
-              (unsigned char *) mapper->MapScalars(opacity)->GetVoidPointer(0);
+              (unsigned char *) mapper->MapScalars(pd, opacity)->GetVoidPointer(0);
             for (vtkIdType i = 0 ; i < count ; i++)
             {
                 ptr[4*i]   = buff[4*cellIds[i]];
