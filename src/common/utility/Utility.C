@@ -7,6 +7,7 @@
 // ************************************************************************* //
 
 #include <Utility.h>
+#include <HostResolver.h>
 
 #include <visit-config.h>
 #include <stdio.h>
@@ -16,6 +17,8 @@
 using std::vector;
 
 #if defined(_WIN32)
+#include <winsock2.h>
+#include <ws2tcpip.h>
 #include <windows.h>
 #else
 #include <unistd.h>
@@ -697,10 +700,8 @@ CheckHostValidity(const std::string &remoteHost)
     if(remoteHost != std::string("localhost") && 
        remoteHost != std::string("127.0.0.1"))
     {
-        if(gethostbyname(remoteHost.c_str()) == NULL)
-        {
-            retval = false;
-        }
+        HostResolver hostInfo(remoteHost, AF_UNSPEC, SOCK_STREAM);
+        retval = hostInfo.IsValid();
     }
 
     return retval;
