@@ -1,6 +1,6 @@
 --- install_python_packages.cmake	2026-02-11 16:15:11.000000000 -0800
 +++ install_python_packages.cmake	2026-02-17 11:00:01.000000000 -0800
-@@ -0,0 +1,169 @@
+@@ -0,0 +1,174 @@
 +# pass PYCMD as -DPYCMD:FILPATH- from cmake
 +message("PYCMD: ${PYCMD}")
 +message("CMAKE_COMMAND: ${CMAKE_COMMAND}")
@@ -16,13 +16,18 @@
 +set(ep "${PYDIR}/Scripts;$ENV{PATH}")
 +
 +macro(downloadVerifyUntar pkg expectedHash)
-+    message("downloading ${pkg}")
-+
-+    # should be able to use CMake's file(DOWNLOAD ...) but I had problems
-+    # with that failing on a number of occasions, so using a windows-specific
-+    # solution for now
-+    execute_process(COMMAND powershell.exe -Command Invoke-WebRequest -Outfile ./${pkg}.tar.gz ${URL}/${pkg}.tar.gz
-+       WORKING_DIRECTORY ${WD})
++    if(TARBALL_DIR)
++        set(archive "${TARBALL_DIR}/${pkg}.tar.gz")
++        if(NOT EXISTS "${archive}")
++            message(FATAL_ERROR "Local tarball not found: ${archive}")
++        endif()
++        message("copying ${archive}")
++        file(COPY_FILE "${archive}" "${WD}/${pkg}.tar.gz" ONLY_IF_DIFFERENT)
++    else()
++        message("downloading ${pkg}")
++        execute_process(COMMAND powershell.exe -Command Invoke-WebRequest -Outfile ./${pkg}.tar.gz ${URL}/${pkg}.tar.gz
++           WORKING_DIRECTORY ${WD})
++    endif()
 +
 +    message("verifying checkshum")
 +    execute_process(COMMAND sha256sum ${pkg}.tar.gz

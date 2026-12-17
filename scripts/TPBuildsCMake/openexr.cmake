@@ -29,6 +29,14 @@ set(OPENEXR_ZIP_NAME "openexr-${OPENEXR_VERSION}.tar.gz")
 
 set(OPENEXR_URL https://github.com/AcademySoftwareFoundation/openexr/releases/download/v${OPENEXR_VERSION})
 
+if(visit_tarball_dir)
+    set(OPENEXR_URLS "${visit_tarball_dir}/${OPENEXR_ZIP_NAME}")
+else()
+    set(OPENEXR_URLS
+        "${visit_tp_url}/${OPENEXR_ZIP_NAME}"
+        "${OPENEXR_URL}/${OPENEXR_ZIP_NAME}")
+endif()
+
 set(OPENEXR_CMAKE_OPTIONS
     -DCMAKE_INSTALL_PREFIX:PATH=${visit_install_root}/openexr/${OPENEXR_VERSION}
     -DCMAKE_BUILD_TYPE:STRING=Release
@@ -51,8 +59,7 @@ set(OPENEXR_CMAKE_OPTIONS
 
 ExternalProject_Add(OPENEXR
     PREFIX   OPENEXR
-    URL      ${visit_tp_url}/${OPENEXR_ZIP_NAME}
-             ${OPENEXR_URL}/${OPENEXR_ZIP_NAME}
+    URL      ${OPENEXR_URLS}
     URL_HASH SHA256=73a6d83edcc68333afb95e133f6e12012073815a854bc41abc1a01c1db5f124c
     INSTALL_DIR ${visit_install_root}/openexr/${OPENEXR_VERSION}
     CMAKE_CACHE_ARGS ${OPENEXR_CMAKE_OPTIONS}

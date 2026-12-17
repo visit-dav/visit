@@ -35,12 +35,18 @@ message(STATUS "JPEG being added to the build")
 
 set(JPEG_ZIP_NAME "jpegsrc.v${JPEG_VERSION}.tar.gz")
 
+if(visit_tarball_dir)
+    set(JPEG_URL "${visit_tarball_dir}/${JPEG_ZIP_NAME}")
+else()
+    set(JPEG_URL "http://ijg.org/files/${JPEG_ZIP_NAME}")
+endif()
+
 set(JPEG_CMAKE_OPTIONS
     -DCMAKE_INSTALL_PREFIX:PATH=${visit_jpeg_root})
 
 ExternalProject_Add(JPEG
     PREFIX            JPEG
-    URL               http://ijg.org/files/${JPEG_ZIP_NAME}
+    URL               ${JPEG_URL}
     URL_HASH          SHA256=4077d6a6a75aeb01884f708919d25934c93305e49f7e3f36db9129320e6f4f3d
     INSTALL_DIR       ${visit_jpeg_root}
     CONFIGURE_COMMAND nmake -f makefile.vs setup-v17

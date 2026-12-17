@@ -50,6 +50,14 @@ The following options can be passed on the command line:
                         Default: 3.6.0
                         -DVISIT_VERSION:STRING=3.7.0
 
+    VISIT_TARBALL_DIR   Local directory containing the third-party source
+                        archives. When set, all enabled libraries and Python
+                        packages use this directory instead of downloading.
+                        Archive filenames must match those expected by the
+                        package modules.
+                        Default: unset
+                        -DVISIT_TARBALL_DIR:PATH=C:/path/to/tarballs
+
     BUILD_OPTIONAL      Build all optional libraries. Required libraries are
                         built by default regardless of this setting.
                         Default: OFF

@@ -30,6 +30,12 @@ message(STATUS "PNG being added to the build")
 
 set(PNG_ZIP_NAME "libpng-${PNG_VERSION}.tar.gz")
 
+if(visit_tarball_dir)
+    set(PNG_URL "${visit_tarball_dir}/${PNG_ZIP_NAME}")
+else()
+    set(PNG_URL "https://github.com/pnggroup/libpng/archive/refs/tags/v${PNG_VERSION}.tar.gz")
+endif()
+
 set(PNG_CMAKE_OPTIONS
     -DPNG_SHARED:BOOL=ON
     -DPNG_STATIC:BOOL=OFF
@@ -45,7 +51,7 @@ visit_resolve_dependencies(
 
 ExternalProject_Add(PNG
     PREFIX            PNG
-    URL               https://github.com/pnggroup/libpng/archive/refs/tags/v${PNG_VERSION}.tar.gz
+    URL               ${PNG_URL}
     URL_HASH          SHA256=71a2c5b1218f60c4c6d2f1954c7eb20132156cae90bdb90b566c24db002782a6 
     INSTALL_DIR       ${visit_png_root}
     CMAKE_CACHE_ARGS  ${PNG_CMAKE_OPTIONS}
