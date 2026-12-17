@@ -3727,6 +3727,8 @@ avtChomboFileFormat::GetVectorVar(int patch, const char *varname)
 //    Initial bare-bones support for 4D Chombo files (fairly limited and 
 //    "hackish")
 //
+//    Mark C. Miller, Wed Dec 16 16:12:00 PST 2026
+//    Fix double add of probLo in upper bound extents calc.
 // ****************************************************************************
 
 void *
