@@ -47,13 +47,13 @@
 #include <vtkGeometryFilter.h>
 #include <vtkTransform.h>
 #include <vtkTransformFilter.h>
+#include <vtkWindowToImageFilter.h>
 
 #include <vector>
 
 // #define DUMP_INTERMEDIATE_IMAGES
 
 #ifdef DUMP_INTERMEDIATE_IMAGES
-    #include <vtkWindowToImageFilter.h>
     #include <vtkPNGWriter.h>
 #endif
 
@@ -354,6 +354,8 @@ avtVisItVTKRenderFilter::CreateLights()
 //  Creation:   30 November 2021
 //
 //  Modifications:
+//    Eric Brugger, Fri Dec  4 11:53:26 PST 2026
+//    Fix a typo in the debug image name.
 //
 // ****************************************************************************
 
@@ -391,7 +393,7 @@ avtVisItVTKRenderFilter::CreateFinalImage(const void *colorBuffer,
       vtkPNGWriter* writer = vtkPNGWriter::New();
 
       writer->SetInputData(finalImageData);
-      writer->SetFileName("vp_finialImage.png");
+      writer->SetFileName("vp_finalImage.png");
       writer->Write();
       writer->Delete();
     }
@@ -421,6 +423,10 @@ avtVisItVTKRenderFilter::CreateFinalImage(const void *colorBuffer,
 //  Modifications:
 //   Kathleen Biagas, Tue Feb 6, 2024
 //   Pass in_ds to NeedImage.
+//
+//   Eric Brugger, Fri Dec  4 11:53:26 PST 2026
+//   Add a window to image filter to the render window to eliminate domain
+//   boundary artifacts. This doesn't make a lot of sense, but it works.
 //
 // ****************************************************************************
 
@@ -537,29 +543,32 @@ avtVisItVTKRenderFilter::Execute()
         // Finally render the image.
         renderWin->Render();
 
+        // Add a window to image filter to eliminate domain boundary
+        // artifacts. This doesn't make a lot of sense, but it works.
+        vtkWindowToImageFilter* im = vtkWindowToImageFilter::New();
+        im->SetInput(renderWin);
+        im->Update();
 #ifdef DUMP_INTERMEDIATE_IMAGES
         // For debugging the inidivually rendered images before the
         // compositing.
         {
-          vtkWindowToImageFilter* im = vtkWindowToImageFilter::New();
           vtkPNGWriter* writer = vtkPNGWriter::New();
 
           std::stringstream name;
-	  name << "vp_renderWindow";
+          name << "vp_renderWindow";
 
           if( PAR_Size() > 1 )
               name << "_rank_" << PAR_Rank();
-	  name << ".png";
+          name << ".png";
 
-          im->SetInput(renderWin);
-          im->Update();
           writer->SetInputConnection(im->GetOutputPort());
           writer->SetFileName(name.str().c_str());
           writer->Write();
           writer->Delete();
-          im->Delete();
         }
 #endif
+        im->Delete();
+
         // Get the resulting image - must have alpha values for ICET.
         renderedFrameBuffer =
             renderWin->GetRGBACharPixelData( 0, 0, width-1, height-1, 1 );

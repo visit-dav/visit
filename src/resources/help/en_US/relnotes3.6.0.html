@@ -99,6 +99,7 @@ enhancements and bug-fixes that were added to this release.</p>
   <li>Issues with the Label plot when zooming/panning, and having labels drawn internal to a mesh were fixed.</li>
   <li>Spreadsheet plot data visibility and tracer plane functionality has been fixed.</li>
   <li>Documented that ANARI surface rendering is incompatible with the Volume plot's Serial and OSPRay rendering methods, since ANARI surface rendering replaces VisIt's entire rendering pipeline for the window and those two methods draw the volume as ordinary 3D geometry in that pipeline. The Volume plot's other, image-based rendering methods (Parallel, Compositing, Integration, SLIVR, and ANARI) are unaffected and can be freely combined with ANARI surface rendering.</li>
+  <li>Fixed a few bugs with the Volume plot when using the image-based rendering methods. The compositing of the results from different processors was reversed since they were composited backwards. Processor boundary artifacts were eliminated when the processor chunks had ghost zones. The bottom of the transfer function no longer needs to be fully transparent for empty space to be rendered properly when the data is resampled onto a regular grid.<li>
 </ul>
 
 <a name="Operator_changes"></a>

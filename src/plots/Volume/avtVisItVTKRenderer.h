@@ -11,6 +11,7 @@
 
 #include <VolumeAttributes.h>
 
+class vtkDataArray;
 class vtkDataSet;
 class vtkRenderer;
 class vtkColorTransferFunction;
@@ -35,6 +36,9 @@ class vtkAnariPass;
 //    if the current being rendered doesn't match previous.
 //    Added vtkDataSet* argument to NeedImage.
 //
+//    Eric Brugger, Fri Dec  4 11:53:26 PST 2026
+//    Added IsGhostRegion.
+//
 // ****************************************************************************
 
 
@@ -52,6 +56,8 @@ protected:
                                       const std::string opacityVariable);
 
     bool           NeedImage(vtkDataSet *);
+    bool           IsGhostRegion(vtkDataArray *, int, int,
+                                 int, int, int, int, int, int);
     void           UpdateRenderingState(vtkDataSet * in_ds,
                                         vtkRenderer* renderer);
 
