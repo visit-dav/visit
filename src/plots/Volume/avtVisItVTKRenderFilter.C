@@ -543,8 +543,8 @@ avtVisItVTKRenderFilter::Execute()
         // Finally render the image.
         renderWin->Render();
 
-	// Add a window to image filter to eliminate domain boundary
-	// artifacts. This doesn't make a lot of sense, but it works.
+        // Add a window to image filter to eliminate domain boundary
+        // artifacts. This doesn't make a lot of sense, but it works.
         vtkWindowToImageFilter* im = vtkWindowToImageFilter::New();
         im->SetInput(renderWin);
         im->Update();
@@ -555,11 +555,11 @@ avtVisItVTKRenderFilter::Execute()
           vtkPNGWriter* writer = vtkPNGWriter::New();
 
           std::stringstream name;
-	  name << "vp_renderWindow";
+          name << "vp_renderWindow";
 
           if( PAR_Size() > 1 )
               name << "_rank_" << PAR_Rank();
-	  name << ".png";
+          name << ".png";
 
           writer->SetInputConnection(im->GetOutputPort());
           writer->SetFileName(name.str().c_str());

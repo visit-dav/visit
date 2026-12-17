@@ -350,7 +350,7 @@ avtICETCompositor::Composite(const void *colorBuffer,
     if(colorBuffer != nullptr)
     {
         memcpy(outBuffer, colorBuffer, bytesToCopy);
-	// Debug code
+        // Debug code
         // avtVisItVTKRenderer::WriteArrayToPPM("test", renderedFrameBuffer, screen[0], screen[1]);
     }
     else

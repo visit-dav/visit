@@ -536,17 +536,17 @@ avtVisItVTKRenderer::UpdateRenderingState(vtkDataSet * in_ds,
             int nz = dims[2]-1;
             int nxy = nx*ny;
 
-	    if (IsGhostRegion(ghostZoneArr, nx, nxy, 0, 1, 0, ny, 0, nz))
+            if (IsGhostRegion(ghostZoneArr, nx, nxy, 0, 1, 0, ny, 0, nz))
                 ix1 += 1;
-	    if (IsGhostRegion(ghostZoneArr, nx, nxy, nx-1, nx, 0, ny, 0, nz))
+            if (IsGhostRegion(ghostZoneArr, nx, nxy, nx-1, nx, 0, ny, 0, nz))
                 ix2 -= 1;
-	    if (IsGhostRegion(ghostZoneArr, nx, nxy, 0, nx, 0, 1, 0, nz))
+            if (IsGhostRegion(ghostZoneArr, nx, nxy, 0, nx, 0, 1, 0, nz))
                 iy1 += 1;
-	    if (IsGhostRegion(ghostZoneArr, nx, nxy, 0, nx, ny-1, ny, 0, nz))
+            if (IsGhostRegion(ghostZoneArr, nx, nxy, 0, nx, ny-1, ny, 0, nz))
                 iy2 -= 1;
-	    if (IsGhostRegion(ghostZoneArr, nx, nxy, 0, nx, 0, ny, 0, 1))
+            if (IsGhostRegion(ghostZoneArr, nx, nxy, 0, nx, 0, ny, 0, 1))
                 iz1 += 1;
-	    if (IsGhostRegion(ghostZoneArr, nx, nxy, 0, nx, 0, ny, nz-1, nz))
+            if (IsGhostRegion(ghostZoneArr, nx, nxy, 0, nx, 0, ny, nz-1, nz))
                 iz2 -= 1;
         }
 
@@ -567,7 +567,7 @@ avtVisItVTKRenderer::UpdateRenderingState(vtkDataSet * in_ds,
         imgBounds[4] = bounds[4] + iz1 * spacingZ;
         imgBounds[5] = bounds[5] - ((dims[2] - m_cellData) - iz2) * spacingZ;
 
-	LOCAL_DEBUG << "realExtent : "
+        LOCAL_DEBUG << "realExtent : "
                     << ix1 << "  " << ix2 << "  "
                     << iy1 << "  " << iy2 << "  "
                     << iz1 << "  " << iz2 << "  "
