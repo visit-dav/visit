@@ -575,6 +575,10 @@ avtMinMaxQuery::PostExecute(void)
 //
 //    Kathleen Biagas, Fri Jan  3 12:00:06 MST 2020
 //    MinMaxInfo.value is now MinMaxInfo.mvalue
+// 
+//    Justin Privitera, Thu Dec 17 15:10:44 PST 2026
+//    Fixed an issue where ranks with no data due to a SIL restriction could
+//    cause the result to be one of the sentinel values, DBL_MAX or -DBL_MAX.
 //
 // ****************************************************************************
 
@@ -585,18 +589,18 @@ avtMinMaxQuery::TimeVaryingPostExecute(void)
 
     if(doMax)
     {
-        if (!nodeCentered)
-            resVals.push_back(maxInfo1.GetMvalue());
-        else
-            resVals.push_back(maxInfo2.GetMvalue());
+        double maxVal = nodeCentered ? maxInfo2.GetMvalue() : maxInfo1.GetMvalue();
+        if (! ParallelizingOverTime())
+            maxVal = UnifyMaximumValue(maxVal);
+        resVals.push_back(maxVal);
     }
 
     if(doMin)
     {
-        if (!nodeCentered)
-            resVals.push_back(minInfo1.GetMvalue());
-        else
-            resVals.push_back(minInfo2.GetMvalue());
+        double minVal = nodeCentered ? minInfo2.GetMvalue() : minInfo1.GetMvalue();
+        if (! ParallelizingOverTime())
+            minVal = UnifyMinimumValue(minVal);
+        resVals.push_back(minVal);
     }
 
     SetResultValues(resVals);
