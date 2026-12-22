@@ -464,11 +464,8 @@ function build_osmesa
     # otherwise we would need to patch mesa to fix build problems
 
     osmesa_c_opt_flags=""
-    if [[ "$CXX_COMPILER" == "g++" ]] ; then
-        VERSION=$(g++ -v 2>&1 | grep "gcc version" | cut -d' ' -f3 | cut -d'.' -f1-1)
-        if [[ ${VERSION} -ge 10 ]] ; then
-            osmesa_c_opt_flags="-fcommon"
-        fi
+    if [[ "$CXX_COMPILER_BASENAME" == "g++" ]] ; then
+        osmesa_c_opt_flags="-fcommon"
     fi
 
     set -x

@@ -487,14 +487,14 @@ function build_qt_base
     if [[ "$OPSYS" == "Darwin" ]]; then
         QT_PLATFORM="macx-clang"
     elif [[ "$OPSYS" == "Linux" ]] ; then
-        if [[ "$C_COMPILER" == "clang" ]]; then
+        if [[ "$C_COMPILER_BASENAME" == "clang" ]]; then
             QT_PLATFORM="linux-clang"
-        elif [[ "$C_COMPILER" == "llvm" ]]; then
+        elif [[ "$C_COMPILER_BASENAME" == "llvm" ]]; then
             QT_PLATFORM="linux-llvm"
         elif [[ "$(uname -m)" == "ia64" ]]; then
             QT_PLATFORM="linux-g++-64"
         elif [[ "$(uname -m)" == "x86_64" ]] ; then
-            if [[ "$C_COMPILER" == "icc" || "$CXX_COMPILER" == "icpc" ]]; then
+            if [[ "$C_COMPILER_BASENAME" == "icc" || "$CXX_COMPILER_BASENAME" == "icpc" ]]; then
                 QT_PLATFORM="linux-icc-64"
             else
                 QT_PLATFORM="linux-g++-64"
@@ -502,7 +502,7 @@ function build_qt_base
         elif [[ "$(uname -m)" == "ppc64" || "$(uname -m)" == "ppc64le" ]]; then
             QT_PLATFORM="linux-g++-64"
         else
-            if [[ "$C_COMPILER" == "icc" || "$CXX_COMPILER" == "icpc" ]]; then
+            if [[ "$C_COMPILER_BASENAME" == "icc" || "$CXX_COMPILER_BASENAME" == "icpc" ]]; then
                 QT_PLATFORM="linux-icc-32"
             else
                 QT_PLATFORM="linux-g++-32"
