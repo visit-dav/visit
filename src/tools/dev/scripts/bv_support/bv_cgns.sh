@@ -191,7 +191,7 @@ function build_cgns
         # if HDF5 built with parallel, then need to set MPI_C_COMPILER
         if [[ "$PAR_COMPILER" != "" ]] ; then
             cmake_opts="${cmake_opts} -DHDF5_NEED_MPI:BOOL=ON"
-            cmake_opts="${cmake_opts} -DMPI_C_COMPILER:STRING=${PAR_HOME}"
+            cmake_opts="${cmake_opts} -DMPI_C_COMPILER:FILEPATH=${PAR_COMPILER}"
         fi
     else
         cmake_opts="${cmake_opts} -DCGNS_ENABLE_HDF5:BOOL=OFF"
