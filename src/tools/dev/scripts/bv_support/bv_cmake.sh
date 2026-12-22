@@ -173,7 +173,10 @@ function build_cmake
     #
     info "Bootstrapping CMake . . ."
     cd $CMAKE_BUILD_DIR || error "Can't cd to CMake build dir."
-    if [[ "$OPSYS" == "Linux" && "$C_COMPILER" == "xlc" ]]; then
+    # is this if-logic needed? shouldn't CXX_COMPILER already be set to 'xlC'
+    # and then we just use the else statement?  It should be a requirment that
+    # C_COMPILER and CXX_COMPILER are set to the correct terms.
+    if [[ "$OPSYS" == "Linux" && "$C_COMPILER_BASENAME" == "xlc" ]]; then
         env CXX=xlC CC=xlc CXXFLAGS="" CFLAGS="" ./bootstrap --prefix="$VISITDIR/cmake/${CMAKE_VERSION}/$VISITARCH"
     else
         env CC=${C_COMPILER} CXX=${CXX_COMPILER} CXXFLAGS="" CFLAGS="" ./bootstrap --prefix="$VISITDIR/cmake/${CMAKE_VERSION}/$VISITARCH" ${CMAKE_BOOTSTRAP_FLAGS}
