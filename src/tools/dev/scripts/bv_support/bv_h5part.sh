@@ -527,6 +527,74 @@ diff -ur H5Part-1.6.6/src/H5PartPrivate.h H5Part-1.6.6.patched/src/H5PartPrivate
  #endif
 EOF
 }
+
+function apply_h5part_1_6_6_CMakeLists_patch
+{
+    info "Patching H5Part, adding CMakeLists.txt"
+    patch -p0 << \EOF
+--- H5Part-1.6.6/CMakeLists.txt.orig	2026-12-21 10:03:12.252802573 -0800
++++ H5Part-1.6.6/CMakeLists.txt	2026-12-21 10:02:58.217883138 -0800
+@@ -0,0 +1,58 @@
++cmake_minimum_required(VERSION 3.24)
++
++project(H5Part)
++
++
++option(WITH_HDF5 OFF)
++
++add_library(h5part
++    src/H5Block.c
++    src/H5BlockReadWrite.c
++    src/H5MultiBlock.c
++    src/H5MultiBlockReadWrite.c
++    src/H5Part.c
++    src/H5PartAttrib.c)
++
++
++target_include_directories(h5part PUBLIC src)
++
++if(WITH_HDF5)
++    if(NOT HDF5_DIR )
++        message(ERROR "Please set HDF5_DIR to location of hdf5-config.cake")
++    else()
++       find_package(HDF5 CONFIG PATHS ${HDF5_DIR} NO_DEFAULT_PATH)
++    endif()
++
++    if(TARGET hdf5-shared)
++        target_link_libraries(h5part hdf5-shared)
++    endif()
++
++    if(HDF5_PROVIDES_PARALLEL)
++        if(NOT MPI_COMPILER)
++            message(WARNING "MPI_COMPILER not provided, may not find the correct MPI Package")
++        endif()
++        find_package(MPI COMPONENTS C)
++    endif()
++endif()
++
++install(FILES src/H5Block.h
++              src/H5BlockErrors.h
++              src/H5BlockPrivate.h
++              src/H5BlockReadWrite.h
++              src/H5BlockTypes.h
++              src/H5MultiBlock.h
++              src/H5MultiBlockErrors.h
++              src/H5MultiBlockPrivate.h
++              src/H5MultiBlockReadWrite.h
++              src/H5MultiBlockTypes.h
++              src/H5Part.h
++              src/H5PartAttrib.h
++              src/H5PartErrors.h
++              src/H5PartF.h
++              src/H5PartPrivate.h
++              src/H5PartTypes.h
++              src/Underscore.h
++        DESTINATION include)
++
++install(TARGETS h5part DESTINATION lib)
++
+EOF
+}
  
 function apply_h5part_patch
 {
@@ -536,6 +604,10 @@ function apply_h5part_patch
             return 1
         fi
         apply_h5part_1_6_6_for_hdf5_2_0_patch
+        if [[ $? != 0 ]] ; then
+            return 1
+        fi
+        apply_h5part_1_6_6_CMakeLists_patch
         if [[ $? != 0 ]] ; then
             return 1
         fi
@@ -594,87 +666,74 @@ function build_h5part
     # Apply configure
     #
     info "Configuring H5Part . . ."
-    cd $H5PART_BUILD_DIR || error "Can't cd to h5part build dir."
+
+    H5PART_BUILD_SUBDIR="${H5PART_BUILD_DIR}/build"
+    H5PART_INSTALL_DIR="${VISITDIR}/h5part/${H5PART_VERSION}/${VISITARCH}"
+
+    if [[ ! -d "${H5PART_BUILD_SUBDIR}" ]] ; then
+        mkdir "${H5PART_BUILD_SUBDIR}" || error "Unable to create H5PART build directory."
+    fi
+
+    cd "${H5PART_BUILD_SUBDIR}" || error "Can't cd to H5PART build dir."
+
+    if [[ "$VISIT_BUILD_MODE" == "Debug" ]]; then
+        h5part_cmake_build_type="Debug"
+    else
+        h5part_cmake_build_type="Release"
+    fi
+
+    if [[ "$DO_STATIC_BUILD" == "yes" ]]; then
+        h5part_build_shared="OFF"
+    else
+        h5part_build_shared="ON"
+    fi
+
+    # Help CMake find enabled deps in VisIt's prefix.
+
+    cmake_opts=""
+    cmake_opts="${cmake_opts} -DCMAKE_INSTALL_PREFIX:PATH=${H5PART_INSTALL_DIR}"
+    cmake_opts="${cmake_opts} -DCMAKE_BUILD_TYPE:STRING=${hp5art_cmake_build_type}"
+    cmake_opts="${cmake_opts} -DCMAKE_BUILD_WITH_INSTALL_RPATH:BOOL=ON"
+    cmake_opts="${cmake_opts} -DCMAKE_C_FLAGS:STRING=\"${CFLAGS} ${C_OPT_FLAGS}\""
+    cmake_opts="${cmake_opts} -DBUILD_SHARED_LIBS:BOOL=${h5part_build_shared}"
+
+
     if [[ "$DO_HDF5" == "yes" ]] ; then
-        export HDF5ROOT="$VISITDIR/hdf5/$HDF5_VERSION/$VISITARCH"
-        WITHHDF5ARG="--with-hdf5=$HDF5ROOT"
-        LDFLAGS="-L$HDF5ROOT/lib"
-        LIBS="-lhdf5"
+        cmake_opts="${cmake_opts} -DWITH_HDF5:BOOL=ON"
+        cmake_opts="${cmake_opts} -DHDF5_DIR:PATH=$VISITDIR/hdf5/$HDF5_VERSION/$VISITARCH/cmake"
         if [[ "$DO_ZLIB" == "yes" ]] ; then
-            LDFLAGS="$LDFLAGS -L${VISIT_ZLIB_DIR}/lib"
-            LIBS="$LIBS -lz"
+            # ZLIB_ROOT is not used directly by H5Part. It is used
+            # when find_package reads HDF5's .cmake files
+            cmake_opts="${cmake_opts} -DZLIB_ROOT:PATH=${VISIT_ZLIB_DIR}"
         fi
+        # We build HDF5 with parallel, set MPI_C_COMPILER
+        # so that MPI can be found correctly for linking with HDF5
         if [[ "$PAR_COMPILER" != "" ]] ; then
-            CFLAGS="$CFLAGS -I${PAR_HOME}/include"
-            LDFLAGS="$LDFLAGS -Wl,-rpath,$HDF5ROOT/lib -L${PAR_HOME}/lib -Wl,-rpath,${PAR_HOME}/lib -L${PAR_HOME}/lib64 -Wl,-rpath,${PAR_HOME}/lib64"
-            LIBS="$LIBS -lmpi"
+            cmake_opts="${cmake_opts} -DMPI_C_COMPILER:FILEPATH=${PAR_COMPILER}"
         fi
-    else
-        WITHHDF5ARG="--without-hdf5"
-        HDF5DYLIB=""
     fi
 
-    if [[ "$OPSYS" == "Darwin" ]]; then
-        export DYLD_LIBRARY_PATH="$VISITDIR/hdf5/$HDF5_VERSION/$VISITARCH/lib:$DYLD_LIBRARY_PATH"
-        SOARG="--enable-shared"
-    else
-        export LD_LIBRARY_PATH="$VISITDIR/hdf5/$HDF5_VERSION/$VISITARCH/lib:$LD_LIBRARY_PATH"
-        SOARG=""
+    info "Configuring H5Part . . . (~2 minutes)"
+    if test -e bv_run_cmake.sh ; then
+        rm -f bv_run_cmake.sh
     fi
-    if [[ "$FC_COMPILER" == "no" ]] ; then
-        FORTRANARGS=""
-    else
-        FORTRANARGS="FC=\"$FC_COMPILER\" F77=\"$FC_COMPILER\" FCFLAGS=\"$FCFLAGS\" FFLAGS=\"$FCFLAGS\" --enable-fortran"
-    fi
-
-    EXTRAARGS=""
-    # detect coral and NVIDIA Grace CPU (ARM) systems, which older versions of 
-    # autoconf don't detect
-    if [[ "$(uname -m)" == "ppc64le" ]] ; then
-         EXTRAARGS="ac_cv_build=powerpc64le-unknown-linux-gnu"
-    elif [[ "$(uname -m)" == "aarch64" ]] ; then
-         EXTRAARGS="ac_cv_build=aarch64-unknown-linux-gnu"
-    fi
-
-    info "Invoking command to configure H5Part"
-    # In order to ensure $FORTRANARGS is expanded to build the arguments to
-    # configure, we wrap the invokation in 'sh -c "..."' syntax
-    set -x
-    sh -c "./configure ${WITHHDF5ARG} CXX=\"$CXX_COMPILER\" \
-       CC=\"$C_COMPILER\" CFLAGS=\"$CFLAGS\" LDFLAGS=\"$LDFLAGS\" LIBS=\"$LIBS\" \
-       $FORTRANARGS $EXTRAARGS \
-       --prefix=\"$VISITDIR/h5part/$H5PART_VERSION/$VISITARCH\""
-    set +x
-    if [[ $? != 0 ]] ; then
-        warn "H5Part configure failed.  Giving up"
-        return 1
-    fi
+    echo "\"${CMAKE_COMMAND}\"" ${cmake_opts} "../" >> bv_run_cmake.sh
+    cat bv_run_cmake.sh
+    issue_command bash bv_run_cmake.sh || error "H5Part configuration failed."
 
     #
     # Build H5Part
     #
-    info "Building H5Part . . . (~1 minutes)"
+    info "Building H5Part . . . (~2 minutes)"
 
-    $MAKE $MAKE_OPT_FLAGS
-    if [[ $? != 0 ]] ; then
-        warn "H5Part build failed.  Giving up"
-        return 1
-    fi
-    info "Installing H5Part . . ."
+    ${CMAKE_COMMAND} --build . $MAKE_OPT_FLAGS || error "H5Part did not build correctly. Giving up."
 
-    $MAKE install
-    if [[ $? != 0 ]] ; then
-        warn "H5Part build (make install) failed.  Giving up"
-        return 1
-    fi
+    #
+    # Install into the VisIt third party location.
+    #
+    info "Installing H5PART . . ."
 
-    if [[ "$DO_STATIC_BUILD" == "no" && "$OPSYS" == "Darwin" ]]; then
-        #
-        # Make dynamic executable, need to patch up the install path and
-        # version information.
-        #
-        info "Creating dynamic libraries for H5Part . . ."
-    fi
+    ${CMAKE_COMMAND} --install . || error "H5PART did not install correctly. Giving up."
 
     cleanup_build_dirs $H5PART_BUILD_DIR
 
