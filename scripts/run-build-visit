@@ -321,12 +321,16 @@ elif [ "$crossroads" = true ]; then
        --meson --ninja --xcb --xkbcommon --qwt --parallel \
        --no-visit --makeflags -j16 --thirdparty-path ${dest_dir}
 elif [ "$tuolumne" = true ]; then
+   ml +gcc/10.3.1-magic
+   ml +cray-mpich
    env CC=/usr/tce/packages/gcc/gcc-10.3.1-magic/bin/gcc \
        CXX=/usr/tce/packages/gcc/gcc-10.3.1-magic/bin/g++ \
+       C_COMPILER=/usr/tce/packages/gcc/gcc-10.3.1-magic/bin/gcc \
+       CXX_COMPILER=/usr/tce/packages/gcc/gcc-10.3.1-magic/bin/g++ \
        PAR_COMPILER=/usr/tce/packages/cray-mpich/cray-mpich-9.0.1-gcc-10.3.1-magic/bin/mpicc \
        PAR_COMPILER_CXX=/usr/tce/packages/cray-mpich/cray-mpich-9.0.1-gcc-10.3.1-magic/bin/mpic++ \
        PKG_CONFIG_PATH=/opt/cray/libfabric/2.1/lib64/pkgconfig:$PKG_CONFIG_PATH \
-       ./$build_visit_script --group ${dest_group} --required --optional --anari --mesagl --parallel \
+       ./$build_visit_script --group ${dest_group} --required --optional --anari --mesagl --parallel --cleanup \
        --qwt --no-uintah --no-visit --makeflags -j24 --thirdparty-path ${dest_dir}
 else
    echo "case for $machine_name not implemented. Bailing out."
