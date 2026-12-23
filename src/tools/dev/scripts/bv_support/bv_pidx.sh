@@ -225,8 +225,8 @@ function build_pidx
 
     if [[ "${DO_MPICH}" == "yes" ]]; then
         info "mpich requested.  Configuring PIDX with mpich support."
-        ntopts="${ntopts} -DMPI_C_COMPILER:PATH=${VISITDIR}/mpich/${MPICH_VERSION}/${VISITARCH}/bin/mpicc"
-        ntopts="${ntopts} -DMPI_CXX_COMPILER:PATH=${VISITDIR}/mpich/${MPICH_VERSION}/${VISITARCH}/bin/mpicxx"
+        ntopts="${ntopts} -DMPI_C_COMPILER:FILEPATH=${VISITDIR}/mpich/${MPICH_VERSION}/${VISITARCH}/bin/mpicc"
+        ntopts="${ntopts} -DMPI_CXX_COMPILER:FILEPATH=${VISITDIR}/mpich/${MPICH_VERSION}/${VISITARCH}/bin/mpicxx"
 
 #        if [[ "$OPSYS" == "Darwin" ]]; then
 #            export DYLD_LIBRARY_PATH="$VISITDIR/mpich/$MPICH_VERSION/$VISITARCH/lib":$DYLD_LIBRARY_PATH
@@ -235,10 +235,10 @@ function build_pidx
 #        fi
     elif [[ "$parallel" == "yes" ]]; then
         if [[ "$PAR_COMPILER" != "" ]]; then
-            ntopts="${ntopts} -DMPI_C_COMPILER:STRING=${PAR_COMPILER}"
+            ntopts="${ntopts} -DMPI_C_COMPILER:FILEPATH=${PAR_COMPILER}"
         fi
         if [[ "$PAR_COMPILER_CXX" != "" ]]; then
-            ntopts="${ntopts} -DMPI_CXX_COMPILER:STRING=${PAR_COMPILER_CXX}"
+            ntopts="${ntopts} -DMPI_CXX_COMPILER:FILEPATH=${PAR_COMPILER_CXX}"
         fi
         if [[ "$PAR_INCLUDE" != "" ]] ; then
             ntopts="${ntopts} -DMPI_C_INCLUDE_PATH:STRING=${PAR_INCLUDE_PATH}"

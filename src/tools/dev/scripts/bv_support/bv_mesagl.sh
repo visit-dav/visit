@@ -466,11 +466,11 @@ function build_mesagl
     # otherwise we would need to patch mesa to fix build problems
 
     mesa_c_opt_flags=""
-    if [[ "$CXX_COMPILER" == "g++" ]] ; then
-        VERSION=$(g++ -v 2>&1 | grep "gcc version" | cut -d' ' -f3 | cut -d'.' -f1-1)
-        if [[ ${VERSION} -ge 10 ]] ; then
-            mesa_c_opt_flags="-fcommon"
-        fi
+
+    if [[ "$CXX_COMPILER_BASENAME" == "g++" ]] ; then
+        # needed when gcc >= 10, 10.3 is minimum required now so don't
+        # need to grab/compare version.
+        mesa_c_opt_flags="-fcommon"
     fi
 
     set -x

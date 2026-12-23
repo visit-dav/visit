@@ -177,7 +177,7 @@ function build_hdf5
     if [[ "$PAR_COMPILER" != "" ]] ; then
         cmk_opts="${cmk_opts} \
             -DHDF5_ENABLE_PARALLEL:BOOL=ON \
-            -DMPI_HOME:STRING=${PAR_HOME}"
+            -DMPI_C_COMPILER:FILEPATH=${PAR_COMPILER}"
     fi
 
     # Make a build directory for an out-of-source build.. Change the

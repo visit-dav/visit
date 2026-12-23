@@ -188,10 +188,10 @@ function build_cgns
             cmake_opts="${cmake_opts} -DCMAKE_POLICY_DEFAULT_CMP0074=NEW"
             cmake_opts="${cmake_opts} -DZLIB_ROOT:PATH=${VISIT_ZLIB_DIR}"
         fi
-        # if HDF5 built with parallel, then need to set MPI_HOME
+        # if HDF5 built with parallel, then need to set MPI_C_COMPILER
         if [[ "$PAR_COMPILER" != "" ]] ; then
             cmake_opts="${cmake_opts} -DHDF5_NEED_MPI:BOOL=ON"
-            cmake_opts="${cmake_opts} -DMPI_HOME:STRING=${PAR_HOME}"
+            cmake_opts="${cmake_opts} -DMPI_C_COMPILER:FILEPATH=${PAR_COMPILER}"
         fi
     else
         cmake_opts="${cmake_opts} -DCGNS_ENABLE_HDF5:BOOL=OFF"
