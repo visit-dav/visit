@@ -16,6 +16,7 @@
 #include <ImproperUseException.h>
 #include <InvalidVariableException.h>
 #include <avtCallback.h>
+#include <avtGhostData.h>
 
 #include <vtkImageData.h>
 #include <vtkCellData.h>
@@ -304,6 +305,41 @@ avtVisItVTKRenderer::NeedImage(vtkDataSet *input)
 }
 
 // ****************************************************************************
+//  Method: avtVisItVTKRenderer::IsGhostRegion
+//
+//  Purpose:
+//    Returns true if the region contains all ghost zones.
+//
+//  Programmer: Eric Brugger
+//  Creation:   Fri Dec  4 11:53:26 PST 2026
+//
+//  Modifications:
+//
+// ****************************************************************************
+
+bool
+avtVisItVTKRenderer::IsGhostRegion(vtkDataArray *ghostZoneArr,
+    int nx, int nxy, int ix1, int ix2, int iy1, int iy2, int iz1, int iz2)
+{
+    for (int z = iz1; z < iz2; ++z)
+    {
+         for (int y = iy1; y < iy2; ++y)
+         {
+             for (int x = ix1; x < ix2; ++x)
+             {
+                 int id = z * nxy + y * nx + x;
+                 if (!avtGhostData::IsGhostZone(ghostZoneArr->GetTuple1(id)))
+                 {
+                     return false;
+                 }
+             }
+         }
+    }
+
+    return true;
+}
+
+// ****************************************************************************
 //  Method: avtVisItVTKRenderer::UpdateRenderingState
 //
 //  Purpose:
@@ -315,6 +351,9 @@ avtVisItVTKRenderer::NeedImage(vtkDataSet *input)
 //  Creation:   30 November 2021
 //
 //  Modifications:
+//    Eric Brugger, Fri Dec  4 11:53:26 PST 2026
+//    Add logic to determine if there are ghost zones and then remove them
+//    when transfering the data to the image.
 //
 // ****************************************************************************
 
@@ -401,6 +440,9 @@ avtVisItVTKRenderer::UpdateRenderingState(vtkDataSet * in_ds,
             m_cellData = true;
         }
 
+        // There could be a ghost cell data array.
+        vtkDataArray *ghostZoneArr = in_ds->GetCellData()->GetScalars("avtGhostZones");
+
         // There could be a separate opacity scalar data array.
         vtkDataArray *opacityArr = nullptr;
 
@@ -450,6 +492,10 @@ avtVisItVTKRenderer::UpdateRenderingState(vtkDataSet * in_ds,
                 m_opacityRange[1] = m_atts.GetOpacityVarMax();
         }
 
+        LOCAL_DEBUG << "dims : "
+                    << dims[0] << "  " << dims[1] << "  " << dims[2] << "  "
+                    << std::endl;
+
         LOCAL_DEBUG << "extent : "
                     << extent[0] << "  " << extent[1] << "  "
                     << extent[2] << "  " << extent[3] << "  "
@@ -479,15 +525,80 @@ avtVisItVTKRenderer::UpdateRenderingState(vtkDataSet * in_ds,
                     << (m_cellData ? "cell " : "point ") << "data "
                     << std::endl;
 
+        // Determine if there are ghost zones that need to be stripped out.
+        int ix1 = 0, ix2 = dims[0] - m_cellData;
+        int iy1 = 0, iy2 = dims[1] - m_cellData;
+        int iz1 = 0, iz2 = dims[2] - m_cellData;
+        if (ghostZoneArr)
+        {
+            int nx = dims[0]-1;
+            int ny = dims[1]-1;
+            int nz = dims[2]-1;
+            int nxy = nx*ny;
+
+            if (IsGhostRegion(ghostZoneArr, nx, nxy, 0, 1, 0, ny, 0, nz))
+                ix1 += 1;
+            if (IsGhostRegion(ghostZoneArr, nx, nxy, nx-1, nx, 0, ny, 0, nz))
+                ix2 -= 1;
+            if (IsGhostRegion(ghostZoneArr, nx, nxy, 0, nx, 0, 1, 0, nz))
+                iy1 += 1;
+            if (IsGhostRegion(ghostZoneArr, nx, nxy, 0, nx, ny-1, ny, 0, nz))
+                iy2 -= 1;
+            if (IsGhostRegion(ghostZoneArr, nx, nxy, 0, nx, 0, ny, 0, 1))
+                iz1 += 1;
+            if (IsGhostRegion(ghostZoneArr, nx, nxy, 0, nx, 0, ny, nz-1, nz))
+                iz2 -= 1;
+        }
+
+        // Determine the image size when the ghost zones are removed.
+        int imgDims[3], imgExtent[3];
+        imgDims[0] = ix2 - ix1 + m_cellData;
+        imgDims[1] = iy2 - iy1 + m_cellData;
+        imgDims[2] = iz2 - iz1 + m_cellData;
+        imgExtent[0] = 0; imgExtent[1] = imgDims[0] - 1;
+        imgExtent[2] = 0; imgExtent[3] = imgDims[1] - 1;
+        imgExtent[4] = 0; imgExtent[5] = imgDims[2] - 1;
+
+        double imgBounds[6];
+        imgBounds[0] = bounds[0] + ix1 * spacingX;
+        imgBounds[1] = bounds[1] - ((dims[0] - m_cellData) - ix2) * spacingX;
+        imgBounds[2] = bounds[2] + iy1 * spacingY;
+        imgBounds[3] = bounds[3] - ((dims[1] - m_cellData) - iy2) * spacingY;
+        imgBounds[4] = bounds[4] + iz1 * spacingZ;
+        imgBounds[5] = bounds[5] - ((dims[2] - m_cellData) - iz2) * spacingZ;
+
+        LOCAL_DEBUG << "realExtent : "
+                    << ix1 << "  " << ix2 << "  "
+                    << iy1 << "  " << iy2 << "  "
+                    << iz1 << "  " << iz2 << "  "
+                    << std::endl;
+
+        LOCAL_DEBUG << "imgDims: "
+                    << imgDims[0] << "  " << imgDims[1] << "  "
+                    << imgDims[2] << "  "
+                    << std::endl;
+
+        LOCAL_DEBUG << "imgExtent : "
+                    << imgExtent[0] << "  " << imgExtent[1] << "  "
+                    << imgExtent[2] << "  " << imgExtent[3] << "  "
+                    << imgExtent[4] << "  " << imgExtent[5] << "  "
+                    << std::endl;
+
+        LOCAL_DEBUG << "imgBounds : "
+                    << imgBounds[0] << "  " << imgBounds[1] << "  "
+                    << imgBounds[2] << "  " << imgBounds[3] << "  "
+                    << imgBounds[4] << "  " << imgBounds[5] << "  "
+                    << std::endl;
+
         // The volume mapper requires a vtkImageData as input.
         if( m_imageToRender != nullptr )
             m_imageToRender->Delete();
 
         m_imageToRender = vtkImageData::New();
-        m_imageToRender->SetDimensions(dims);
-        m_imageToRender->SetExtent(extent);
+        m_imageToRender->SetDimensions(imgDims);
+        m_imageToRender->SetExtent(imgExtent);
         m_imageToRender->SetSpacing(spacingX, spacingY, spacingZ);
-        m_imageToRender->SetOrigin(bounds[0], bounds[2], bounds[4]);
+        m_imageToRender->SetOrigin(imgBounds[0], imgBounds[2], imgBounds[4]);
 
         // The color and opacity data may be separate components which
         // requires the IndependentComponents in the
@@ -495,7 +606,7 @@ avtVisItVTKRenderer::UpdateRenderingState(vtkDataSet * in_ds,
 
         // Data size for the image data as either point or cell data.
         vtkIdType dataSize =
-            (dims[0]-m_cellData) * (dims[1]-m_cellData) * (dims[2]-m_cellData);
+            (imgDims[0]-m_cellData) * (imgDims[1]-m_cellData) * (imgDims[2]-m_cellData);
 
         // Allocate the new scalars
         vtkDataArray* scalars = vtkDataArray::CreateDataArray(VTK_FLOAT);
@@ -521,19 +632,25 @@ avtVisItVTKRenderer::UpdateRenderingState(vtkDataSet * in_ds,
             opacityScale = 0;
 
         // Transfer the rectilinear grid data to the image data and
-        // scale to the proper range.
+        // scale to the proper range. Ghost zones are eliminated during
+        // the transfer.
         m_useInterpolation = true;
 
         // VisIt populates empty space with the NO_DATA_VALUE.
         // This needs to map this to a value that the mapper accepts,
         // and then clamp it so to be fully translucent.
-        int ptId = 0;
-        for (int z = 0; z < dims[2]-m_cellData; ++z)
+        int imgId = 0;
+        int nx = dims[0] - m_cellData;
+        int ny = dims[1] - m_cellData;
+        int nz = dims[2] - m_cellData;
+        int nxy = nx*ny;
+        for (int z = iz1; z < iz2; ++z)
         {
-            for (int y = 0; y < dims[1]-m_cellData; ++y)
+            for (int y = iy1; y < iy2; ++y)
             {
-                for (int x = 0; x < dims[0]-m_cellData; ++x)
+                for (int x = ix1; x < ix2; ++x)
                 {
+                    int ptId = z * nxy + y * nx + x;
                     // The color and opacity data may differ so add
                     // both as two separate components.
                     double dataTuple = dataArr->GetTuple1(ptId);
@@ -541,7 +658,7 @@ avtVisItVTKRenderer::UpdateRenderingState(vtkDataSet * in_ds,
                     {
                         // The color map is 0 -> 255. For no data values,
                         // assign a new value just out side of the map.
-                        scalars->SetComponent(ptId, 0, -1.0);
+                        scalars->SetComponent(imgId, 0, -1.0);
                         m_useInterpolation = false;
                     }
                     else
@@ -551,7 +668,7 @@ avtVisItVTKRenderer::UpdateRenderingState(vtkDataSet * in_ds,
                         if( val < 0   ) val = 0;
                         if( val > 255 ) val = 255;
 
-                        scalars->SetComponent(ptId, 0, val);
+                        scalars->SetComponent(imgId, 0, val);
                     }
 
                     if( m_nComponents == 2 )
@@ -561,7 +678,7 @@ avtVisItVTKRenderer::UpdateRenderingState(vtkDataSet * in_ds,
                         {
                             // The opacity map is 0 -> 255. For no data values,
                             // assign a new value just out side of the map.
-                            scalars->SetComponent(ptId, 1, -1.0);
+                            scalars->SetComponent(imgId, 1, -1.0);
                             m_useInterpolation = false;
                         }
                         else
@@ -570,7 +687,7 @@ avtVisItVTKRenderer::UpdateRenderingState(vtkDataSet * in_ds,
                             if( val < 0   ) val = 0;
                             if( val > 255 ) val = 255;
 
-                            scalars->SetComponent(ptId, 1, val);
+                            scalars->SetComponent(imgId, 1, val);
                         }
                     }
 
@@ -579,15 +696,15 @@ avtVisItVTKRenderer::UpdateRenderingState(vtkDataSet * in_ds,
                     // {
                     //     // The gradient map is 0 -> 255. For no data values,
                     //     // assign a new value just out side of the map.
-                    //     scalars->SetComponent(ptId, 2, -1.0);
+                    //     scalars->SetComponent(imgId, 2, -1.0);
                     //     m_useInterpolation = false;
                     // }
                     // else
                     // {
-                    //     scalars->SetComponent(ptId, 2, val);
+                    //     scalars->SetComponent(imgId, 2, val);
                     // }
 
-                    ptId++;
+                    imgId++;
                 }
             }
         }
@@ -793,12 +910,16 @@ avtVisItVTKRenderer::UpdateRenderingState(vtkDataSet * in_ds,
 
     // For some reason, the endpoints aren't included when
     // clamping is turned off. So add some padding on the ends of
-    // the mapping functions.
+    // the mapping functions. Making the opacity fully transparent
+    // since the logic that eliminates empty space when resampling
+    // depends on the transfer function being fully transparent at
+    // the bottom of the transfer function. This doesn't fully solve
+    // the issue but it helps.
     m_transFunc->AddRGBPoint(-1,
                              double(rgba[0]) * rgbaScale,
                              double(rgba[1]) * rgbaScale,
                              double(rgba[2]) * rgbaScale);
-    m_opacity->AddPoint(-1, double(rgba[3]) * rgbaScale * atten);
+    m_opacity->AddPoint(-1, 0.);
 
     int rgbIdx = (tableSize-1) * 4;
     m_transFunc->AddRGBPoint(tableSize,

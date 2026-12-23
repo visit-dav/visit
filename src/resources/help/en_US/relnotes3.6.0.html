@@ -81,6 +81,7 @@ enhancements and bug-fixes that were added to this release.</p>
   <li>Updated Conduit to 0.9.10. This speeds up Blueprint material and mixed material plots dramatically.</li>
   <li>Fixed a crash in the Blueprint reader caused by poorly specified material data.</li>
   <li>Fixed a bug in the Blueprint reader in which material ids were not properly recorded across domains, leading to incorrect filled boundary plots.</li>
+  <li>Updated CGNS to 4.5.2.</li>
   <li>CGNS reader was enhanced to handle SIDS-style time-varying data.</li>
   <li>CGNS reader now handles SIDS-style time-varying data in which the number of zones changes with time: the shape of ZonePointers ([32][MaxNumberOfZones][NumberOfSteps]) and NumberOfZones are honored, and the domains of the meshes are updated at each time state.</li>
   <li>Support for 10-node tetrahedrons was added to the PVLD reader.</li>
@@ -100,6 +101,7 @@ enhancements and bug-fixes that were added to this release.</p>
   <li>Issues with the Label plot when zooming/panning, and having labels drawn internal to a mesh were fixed.</li>
   <li>Spreadsheet plot data visibility and tracer plane functionality has been fixed.</li>
   <li>Documented that ANARI surface rendering is incompatible with the Volume plot's Serial and OSPRay rendering methods, since ANARI surface rendering replaces VisIt's entire rendering pipeline for the window and those two methods draw the volume as ordinary 3D geometry in that pipeline. The Volume plot's other, image-based rendering methods (Parallel, Compositing, Integration, SLIVR, and ANARI) are unaffected and can be freely combined with ANARI surface rendering.</li>
+  <li>Fixed a few bugs with the Volume plot when using the image-based rendering methods. The compositing of the results from different processors was reversed since they were composited backwards. Processor boundary artifacts were eliminated when the processor chunks had ghost zones. The bottom of the transfer function no longer needs to be fully transparent for empty space to be rendered properly when the data is resampled onto a regular grid.<li>
 </ul>
 
 <a name="Operator_changes"></a>
@@ -122,6 +124,7 @@ enhancements and bug-fixes that were added to this release.</p>
   <li>The X Ray Image Query now normalizes input normal and view up vectors, as well as checking to ensure they are orthogonal, non parallel, and non-zero length.</li>
   <li>The X Ray Image Query Blueprint output types now produce a single camera mesh and a single rays mesh, as opposed to before where each imaging plane was output individually, and rays were handled as view frustum corners and actual rays. A pseudocolor plot of the ray mesh will now show ray direction. The new single camera mesh is comprised of lines that represent the imaging planes, normal, focus, and up vector. Please see the documentation for examples.</li>
   <li>The list of arguments in the GUI widget for the X Ray Image Query has been reordered. The view angle argument is hidden unless perspective projection is checked.</li>
+  <li>Fixed an issue with Maximum or Minimum Queries Over Time causing them to display incorrect results if some ranks were missing data.</li>
 </ul>
 
 <a name="Bugs_fixed"></a>
