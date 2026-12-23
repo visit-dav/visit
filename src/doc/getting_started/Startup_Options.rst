@@ -257,36 +257,6 @@ USAGE: visit [options]::
                              is used as the cycle number. Do a 'man 7 regex'
                              to get more information on regular expression
                              syntax.
-        -ui-bcast-thresholds <int1> <int2>
-                             Two integers controlling behavior of parallel
-                             engine waiting in a broadcast for the next RPC
-                             from the viewer. VisIt used to rely solely upon
-                             MPI_Bcast for this. However, many implementations
-                             of MPI_Bcast use a polling loop that winds up
-                             keeping all processors busy and can make them
-                             unuseable by other processes. This is particularly
-                             bad for SMPs. So, VisIt implemented its own
-                             broadcast using MPI's send/receive methods. <int1>
-                             specifies the number of nanoseconds a processor
-                             sleeps while polling for completion of the
-                             broadcast. Specifying a value of zero (0) for <int1>
-                             results in falling back to older behavior using
-                             MPI's MPI_Bcast. <int1> effectively controls how
-                             'busy' processors will be, polling for completion
-                             of the broadcast. <int2> specifies the number of
-                             seconds all processors should spin, polling as fast
-                             as possible, checking for completion of the
-                             broadcast BEFORE inserting sleeps into their
-                             polling loops. <int2> effectively controls how
-                             many seconds VisIt's server will be maximally
-                             responsive (although also keeping all processors
-                             occupied) before becoming more 'friendly' to
-                             other processes on the same node. The defaults
-                             are <int1> = 50000000 nanoseconds (1/20th of a sec)
-                             and <int2> = 5 seconds meaning VisIt will spin
-                             processors maximally for 5 seconds before inserting
-                             sleeps such that polling happens at the rate of 20
-                             times per second.
         -idle-timeout <int>  An integer representing the number of minutes an
                              engine is allowed to idle (e.g. sit there doing no
                              execution whatsoever, waiting for commands from

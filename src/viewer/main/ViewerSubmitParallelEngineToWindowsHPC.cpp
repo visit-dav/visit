@@ -123,7 +123,6 @@ ViewerSubmitParallelEngineToWindowsHPC(const std::string &remoteHost,
 
     // These are the engine arguments we'll preserve.
     std::map<std::string,int> argCounts;
-    argCounts["-ui-bcast-thresholds"] = 3;
     argCounts["-host"] = 2;
     argCounts["-port"] = 2;
     argCounts["-key"] = 2;

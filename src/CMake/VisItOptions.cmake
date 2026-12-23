@@ -43,7 +43,6 @@ endif()
 
 #----------------
 option(VISIT_DISABLE_SELECT "Disable use of the select() function" OFF)
-option(VISIT_USE_NOSPIN_BCAST "Use VisIt's no-spin Bcast in parallel" ON)
 option(VISIT_NOLINK_MPI_WITH_LIBRARIES "Do not link MPI with VisIt's parallel shared libraries; just with executables" OFF)
 option(VISIT_CREATE_SOCKET_RELAY_EXECUTABLE "Create a separate executable that forwards VisIt's socket connection between engine and component launcher" ON)
 option(VISIT_FORTRAN "Enable compilation of Fortran example progams" OFF)

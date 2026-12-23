@@ -50,6 +50,9 @@
 //    Brad Whitlock, Wed Nov  4 12:04:42 PST 2009
 //    I changed the API to ENGINE_MAIN_API.
 //
+//    Eric Brugger, Wed Dec 16 18:02:03 PST 2026
+//    Remove SetUIBcastThresholds.
+//
 // ****************************************************************************
 
 class ENGINE_MAIN_API MPIXfer : public Xfer
@@ -66,9 +69,6 @@ public:
 
     static int VisIt_MPI_Bcast(void *buf, int count, MPI_Datatype datatype,
                                 int root, MPI_Comm comm);
-    static void SetUIBcastThresholds(int nssleep, int spinsecs)
-        { nanoSecsOfSleeps = nssleep;
-          if (spinsecs >= 0) secsOfSpinBeforeSleeps = spinsecs; };
 
 protected:
     bool ReadHeader();

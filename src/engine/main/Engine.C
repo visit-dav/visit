@@ -2056,6 +2056,9 @@ Engine::ProcessInput()
 //    Eric Brugger, Fri Oct 16 14:10:59 PDT 2026
 //    Remove code related to hardware accelerated parallel rendering.
 //
+//    Eric Brugger, Wed Dec 16 18:02:03 PST 2026
+//    Remove code related to MPI broadcast logic.
+//
 // ****************************************************************************
 
 void
@@ -2148,48 +2151,6 @@ Engine::ProcessCommandLine(int argc, char **argv)
                 {
                     debug1 << "\"" << argv[i] << "\" option ignored due to missing argument." << endl;
                 }
-            }
-        }
-        else if (strcmp(argv[i], "-ui-bcast-thresholds") == 0)
-        {
-            if (i+1 < argc)
-            {
-                char *endptr = 0;
-                errno = 0;
-                long int tval = strtol(argv[i+1], &endptr, 10);
-                if (*(argv[i+1]) != '\0' && *endptr == '\0' && errno == 0)
-                {
-                    int nanoSecsOfSleeps = (int) tval;
-                    int secsOfSpinBeforeSleeps = -1;
-
-                    if (i+2 < argc)
-                    {
-                        endptr = 0;
-                        errno = 0;
-                        tval = strtol(argv[i+2], &endptr, 10);
-                        if (*(argv[i+2]) != '\0' && *endptr == '\0' && errno == 0)
-                        {
-                            secsOfSpinBeforeSleeps = (int) tval;
-                            i++;
-                        }
-                    }
-#ifdef PARALLEL
-                    MPIXfer::SetUIBcastThresholds(nanoSecsOfSleeps, secsOfSpinBeforeSleeps);
-#endif
-                    debug1 << "-ui-bcast-thresholds " << nanoSecsOfSleeps << " "
-                           << secsOfSpinBeforeSleeps << endl;
-                }
-                else
-                {
-                    cerr << "-ui-bcast-thresholds option ignored due to bad argument." << endl;
-                    debug1 << "-ui-bcast-thresholds option ignored due to bad argument." << endl;
-                }
-                i++;
-            }
-            else
-            {
-                cerr << "-ui-bcast-thresholds option ignored due to missing argument." << endl;
-                debug1 << "-ui-bcast-thresholds option ignored due to missing argument." << endl;
             }
         }
         else if (strcmp(argv[i], "-cycleregex") == 0)

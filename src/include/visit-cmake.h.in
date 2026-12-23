@@ -248,9 +248,6 @@
 /* Define NO_SETBUF if streambuf::setbuf is not public. */
 #cmakedefine NO_SETBUF
 
-/* Define if we want to use VisIt's no-spin BCast. */
-#cmakedefine VISIT_USE_NOSPIN_BCAST
-
 /* Plugin version macro */
 #define VISIT_PLUGIN_VERSION_NAME(A,B) A##B
 #ifdef WIN32
