@@ -305,11 +305,11 @@ testHost=`hostname`
 if [[ $testHost == *"rzwhippet"* ]]; then
     testHost="rzwhippet"
     configFile="rzwhippet10.cmake"
-    cmakeCmd="/usr/workspace/visit/visit/thirdparty_shared/3.5.0-python-3.13/toss4/cmake/3.31.8/linux-x86_64_gcc-10.3/bin/cmake"
+    cmakeCmd="/usr/workspace/visit/visit/thirdparty_shared/3.5.0/toss4/cmake/3.31.8/linux-x86_64_gcc-10.3/bin/cmake"
 elif [[ $testHost == *"dane"* ]]; then
     testHost="dane"
     configFile="dane1.cmake"
-    cmakeCmd="/usr/workspace/visit/visit/thirdparty_shared/3.5.0-python3.13/toss4/cmake/3.31.8/linux-x86_64_gcc-10.3/bin/cmake"
+    cmakeCmd="/usr/workspace/visit/visit/thirdparty_shared/3.5.0/toss4/cmake/3.31.8/linux-x86_64_gcc-10.3/bin/cmake"
 else
     echo "Unsupported host: $testHost. Valid hosts are dane and rzhwippet."
     exit 1

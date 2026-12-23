@@ -80,6 +80,7 @@ enhancements and bug-fixes that were added to this release.</p>
   <li>Updated Conduit to 0.9.10. This speeds up Blueprint material and mixed material plots dramatically.</li>
   <li>Fixed a crash in the Blueprint reader caused by poorly specified material data.</li>
   <li>Fixed a bug in the Blueprint reader in which material ids were not properly recorded across domains, leading to incorrect filled boundary plots.</li>
+  <li>Updated CGNS to 4.5.2.</li>
   <li>CGNS reader was enhanced to handle SIDS-style time-varying data.</li>
   <li>CGNS reader now handles SIDS-style time-varying data in which the number of zones changes with time: the shape of ZonePointers ([32][MaxNumberOfZones][NumberOfSteps]) and NumberOfZones are honored, and the domains of the meshes are updated at each time state.</li>
   <li>Support for 10-node tetrahedrons was added to the PVLD reader.</li>
@@ -122,6 +123,7 @@ enhancements and bug-fixes that were added to this release.</p>
   <li>The X Ray Image Query now normalizes input normal and view up vectors, as well as checking to ensure they are orthogonal, non parallel, and non-zero length.</li>
   <li>The X Ray Image Query Blueprint output types now produce a single camera mesh and a single rays mesh, as opposed to before where each imaging plane was output individually, and rays were handled as view frustum corners and actual rays. A pseudocolor plot of the ray mesh will now show ray direction. The new single camera mesh is comprised of lines that represent the imaging planes, normal, focus, and up vector. Please see the documentation for examples.</li>
   <li>The list of arguments in the GUI widget for the X Ray Image Query has been reordered. The view angle argument is hidden unless perspective projection is checked.</li>
+  <li>Fixed an issue with Maximum or Minimum Queries Over Time causing them to display incorrect results if some ranks were missing data.</li>
 </ul>
 
 <a name="Bugs_fixed"></a>
@@ -141,6 +143,7 @@ enhancements and bug-fixes that were added to this release.</p>
   <li>Fixed a bug with launching engines when environment variable 'MPICH_GPU_SUPPORT_ENABLED' set to '1'.</li>
   <li>Fixed failure of the 'Update' when importing Host profiles from the gui.</li>
   <li>VisIt no longer fails at startup, or blocks when launching a component, when the user's home directory is not accessible: the launcher prints a warning if it can not create the ~/.visit plugin directories.</li>
+  <li>Fixed bug with Pseudocolor plot not rendering correctly when setting Constant opacity to fully opaque after it had been set to semi-transparent.</li>
 </ul>
 
 <a name="Build_features"></a>
