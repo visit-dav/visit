@@ -3404,6 +3404,12 @@ PP_ZFileReader::GetMarkerVar(int state, const std::string &varStr)
 //
 //   Mark C. Miller, Sat Feb  3 00:42:05 PST 2007
 //   Added support for array variables and their components
+//
+//   Eric Brugger, Wed Dec 23 15:11:11 PST 2026
+//   Enhanced the logic that calculates array variable offsets to handle
+//   the case where one of the array variable dimensions was the same as
+//   one of the mesh dimensions.
+//
 // ****************************************************************************
 
 vtkDataArray *
@@ -3491,13 +3497,25 @@ PP_ZFileReader::GetVar(int state, const char *var)
     if (isArrayComponent)
     {
         int freeDimNum = 0;
+        bool kmaxFound = false, lmaxFound = false, nCyclesFound = false;
         for (int r = 0; r < data->nDims; r++)
         {
             // skip dimensions we already account for
-            if ((data->dims[r] == kmax) ||
-                (data->dims[r] == lmax) ||
-                (data->dims[r] == nCycles))
+            if (!kmaxFound && data->dims[r] == kmax)
+            {
+                kmaxFound = true;
                 continue;
+            }
+            if (!lmaxFound && data->dims[r] == lmax)
+            {
+                lmaxFound = true;
+                continue;
+            }
+            if (!nCyclesFound && data->dims[r] == nCycles)
+            {
+                nCyclesFound = true;
+                continue;
+            }
 
             offset += mult * dimIdx[freeDimNum++];
             mult *= data->dims[r];
