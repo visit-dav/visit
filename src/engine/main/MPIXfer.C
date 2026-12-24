@@ -18,11 +18,7 @@
 #include <windows.h> // needed for Win32 SleepEx()
 #endif
 
-#if defined(HAVE_SELECT) && defined(VISIT_USE_NOSPIN_BCAST)
 int MPIXfer::nanoSecsOfSleeps = 50000000; // 1/20th of a second
-#else
-int MPIXfer::nanoSecsOfSleeps = 0;        // Use MPI_Bcast
-#endif
 int MPIXfer::secsOfSpinBeforeSleeps = 5;  // 5 seconds
 void (*MPIXfer::workerProcessInstruction)() = NULL;
 const int UI_BCAST_TAG = GetUniqueStaticMessageTag();
@@ -422,31 +418,18 @@ MPIXfer::SetWorkerProcessInstructionCallback(void (*spi)())
 //  Creation:   February 12, 2007 
 //
 //  Modifications:
-//
 //    Mark C. Miller, Wed Feb 14 14:36:11 PST 2007
 //    Added class statics to control behavior and fall back to MPI's Bcast
 //    when we specify 0 sleep time.
+//
+//    Eric Brugger, Wed Dec 16 18:02:03 PST 2026
+//    Remove fall back to MPI's Bcast when we specify 0 sleep time.
+//
 // ****************************************************************************
 int
 MPIXfer::VisIt_MPI_Bcast(void *buf, int count, MPI_Datatype datatype, int root,
     MPI_Comm comm)
 {
-    //
-    // Fall back to MPI broadcast if zero sleep time is specified
-    //
-    if (nanoSecsOfSleeps <= 0)
-    {
-        static bool first = true;
-        if (first) 
-        {
-            debug5 << "Using MPI's Bcast; not VisIt_MPI_Bcast" << endl;
-        }
-        first = false;
-
-        MPI_Bcast(buf, count, datatype, root, comm);
-        return 2;
-    }
-        
     int rank = PAR_Rank();
     int size = PAR_Size();
     MPI_Status mpiStatus;

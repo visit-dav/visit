@@ -1344,6 +1344,9 @@ function hostconf_library
 #   Loop over groups when writing individual libs host conf instead of        #
 #   duplicating logic for reqlibs and optlibs.                                #
 #                                                                             #
+#   Eric Brugger, Wed Dec 16 18:02:03 PST 2026                                #
+#   Remove the code related to no spin bcast.                                 #
+#                                                                             #
 # *************************************************************************** #
 
 function build_hostconf
@@ -1445,7 +1448,6 @@ function build_hostconf
         echo "VISIT_OPTION_DEFAULT(VISIT_USE_X            OFF TYPE BOOL)" >> $HOSTCONF
         echo "VISIT_OPTION_DEFAULT(VISIT_USE_GLEW         OFF TYPE BOOL)" >> $HOSTCONF
         echo "VISIT_OPTION_DEFAULT(VISIT_DISABLE_SELECT   ON  TYPE BOOL)" >> $HOSTCONF
-        echo "VISIT_OPTION_DEFAULT(VISIT_USE_NOSPIN_BCAST OFF TYPE BOOL)" >> $HOSTCONF
         echo "VISIT_OPTION_DEFAULT(VISIT_OPENGL_DIR       \${VISITHOME}/mesa/$MESAGL_VERSION/\${VISITARCH})" >> $HOSTCONF
         echo "ADD_DEFINITIONS(-DVISIT_BLUE_GENE_Q)" >> $HOSTCONF
         echo >> $HOSTCONF
