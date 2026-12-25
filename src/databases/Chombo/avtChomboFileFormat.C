@@ -3727,6 +3727,8 @@ avtChomboFileFormat::GetVectorVar(int patch, const char *varname)
 //    Initial bare-bones support for 4D Chombo files (fairly limited and 
 //    "hackish")
 //
+//    Mark C. Miller, Wed Dec 16 16:12:00 PST 2026
+//    Fix double add of probLo in upper bound extents calc.
 // ****************************************************************************
 
 void *
@@ -3757,15 +3759,15 @@ avtChomboFileFormat::GetAuxiliaryData(const char *var, int dom,
                 GetLevelAndLocalPatchNumber(patch, level, local_patch);
 
                 bounds[0] = probLo[0] + lowI[patch]*dx[level][0]*aspectRatio[0];
-                bounds[1] = probLo[0] + bounds[0] + (hiI[patch]-lowI[patch])*dx[level][0]*aspectRatio[0];
+                bounds[1] = bounds[0] + (hiI[patch]-lowI[patch])*dx[level][0]*aspectRatio[0];
                 bounds[2] = probLo[1] + lowJ[patch]*dx[level][1]*aspectRatio[1];
-                bounds[3] = probLo[1] + bounds[2] + (hiJ[patch]-lowJ[patch])*dx[level][1]*aspectRatio[1];
+                bounds[3] = bounds[2] + (hiJ[patch]-lowJ[patch])*dx[level][1]*aspectRatio[1];
                 bounds[4] = 0;
                 bounds[5] = 0;
                 if (dimension == 3)
                 {
                     bounds[4] = probLo[2] + lowK[patch]*dx[level][2]*aspectRatio[2];
-                    bounds[5] = probLo[2] + bounds[4] + (hiK[patch]-lowK[patch])*dx[level][2]*aspectRatio[2];
+                    bounds[5] = bounds[4] + (hiK[patch]-lowK[patch])*dx[level][2]*aspectRatio[2];
                 }
                 itree->AddElement(patch, bounds);
             }
@@ -3782,9 +3784,9 @@ avtChomboFileFormat::GetAuxiliaryData(const char *var, int dom,
                 GetLevelAndLocalPatchNumber(*it, level, local_patch);
 
                 bounds[0] = probLo[0] + lowI[*it]*dx[level][0]*aspectRatio[0];
-                bounds[1] = probLo[0] + bounds[0] + (hiI[*it]-lowI[*it])*dx[level][0]*aspectRatio[0];
+                bounds[1] = bounds[0] + (hiI[*it]-lowI[*it])*dx[level][0]*aspectRatio[0];
                 bounds[2] = probLo[1] + lowJ[*it]*dx[level][1]*aspectRatio[1];
-                bounds[3] = probLo[1] + bounds[2] + (hiJ[*it]-lowJ[*it])*dx[level][1]*aspectRatio[1];
+                bounds[3] = bounds[2] + (hiJ[*it]-lowJ[*it])*dx[level][1]*aspectRatio[1];
                 bounds[4] = 0;
                 bounds[5] = 0;
                 itree->AddElement(*it, bounds);
