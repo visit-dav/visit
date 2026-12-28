@@ -146,7 +146,7 @@ function build_icet
         iopts="${iopts} -DCMAKE_VERBOSE_MAKEFILE:BOOL=ON"
         iopts="${iopts} -DCMAKE_INSTALL_PREFIX:PATH=$VISITDIR/icet/${ICET_VERSION}/${VISITARCH}"
         iopts="${iopts} -DCMAKE_C_FLAGS:STRING=\"-fPIC ${CFLAGS} ${C_OPT_FLAGS}\""
-        iopts="${iopts} -DMPI_COMPILER:PATH=${PAR_COMPILER}"
+        iopts="${iopts} -DMPI_COMPILER:FILEPATH=${PAR_COMPILER}"
         iopts="${iopts} -DBUILD_TESTING:BOOL=OFF"
     else
         if [[ "$DO_MESAGL" == "yes" ]] ; then
@@ -164,7 +164,7 @@ function build_icet
         iopts="${iopts} -DCMAKE_VERBOSE_MAKEFILE:BOOL=ON"
         iopts="${iopts} -DCMAKE_INSTALL_PREFIX:PATH=$VISITDIR/icet/${ICET_VERSION}/${VISITARCH}"
         iopts="${iopts} -DCMAKE_C_FLAGS:STRING=\"-fPIC ${CFLAGS} ${C_OPT_FLAGS}\""
-        iopts="${iopts} -DMPI_COMPILER:PATH=${PAR_COMPILER}"
+        iopts="${iopts} -DMPI_COMPILER:FILEPATH=${PAR_COMPILER}"
         iopts="${iopts} -DBUILD_TESTING:BOOL=OFF"
     fi
 

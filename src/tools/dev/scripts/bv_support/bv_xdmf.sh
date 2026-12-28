@@ -438,8 +438,8 @@ function build_xdmf
 
     # xdmf needs to find mpi if hdf5 was built with mpi support
     if [[ "$PAR_COMPILER" != "" ]] ; then
-        cmake_opts="${cmake_opts} -DMPI_C_COMPILER:STRING=${PAR_COMPILER}"
-        cmake_opts="${cmake_opts} -DMPI_CXX_COMPILER:STRING=${PAR_COMPILER_CXX}"
+        cmake_opts="${cmake_opts} -DMPI_C_COMPILER:FILEPATH=${PAR_COMPILER}"
+        cmake_opts="${cmake_opts} -DMPI_CXX_COMPILER:FILEPATH=${PAR_COMPILER_CXX}"
     fi
 
     if [[ "$PAR_INCLUDE" != "" ]] ; then

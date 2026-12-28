@@ -301,14 +301,24 @@ if [ "$dane" = true ]; then
    env PAR_COMPILER=/usr/tce/packages/mvapich2/mvapich2-2.3.7-gcc-10.3.1/bin/mpicc \
        PAR_COMPILER_CXX=/usr/tce/packages/mvapich2/mvapich2-2.3.7-gcc-10.3.1/bin/mpicxx \
        PAR_INCLUDE=-I/usr/tce/packages/mvapich2/mvapich2-2.3.7-gcc-10.3.1/include \
-       ./$build_visit_script --group ${dest_group} --required --optional --anari --mesagl --parallel \
-       --qwt --no-visit --makeflags -j16 --thirdparty-path ${dest_dir}
+       ./$build_visit_script --group ${dest_group} --required --optional \
+       --anari --mesagl --parallel --cleanup \
+       --qwt --no-visit --makeflags -j16 \
+       --thirdparty-path ${dest_dir}
 elif [ "$rzvernal" = true ]; then
-   env PAR_COMPILER=/usr/tce/packages/cray-mpich/cray-mpich-8.1.28-gcc-12.2.1-magic/bin/mpicc \
-       PAR_COMPILER_CXX=/usr/tce/packages/cray-mpich/cray-mpich-8.1.28-gcc-12.2.1-magic/bin/mpicxx \
-       PAR_INCLUDE=-I/usr/tce/packages/cray-mpich/cray-mpich-8.1.28-gcc-12.2.1-magic/include \
-       ./$build_visit_script --group ${dest_group} --required --optional --osmesa --parallel \
-       --qwt --no-gdal --no-uintah --no-visit --makeflags -j24 --thirdparty-path ${dest_dir}
+   ml +gcc/12.2.1-magic
+   ml +cray-mpich
+   env CC=/usr/tce/packages/gcc/gcc-12.2.1-magic/bin/gcc \
+       CXX=/usr/tce/packages/gcc/gcc-12.2.1-magic/bin/g++ \
+       C_COMPILER=/usr/tce/packages/gcc/gcc-12.2.1-magic/bin/gcc \
+       CXX_COMPILER=/usr/tce/packages/gcc/gcc-12.2.1-magic/bin/g++ \
+       PAR_COMPILER=/usr/tce/packages/cray-mpich/cray-mpich-9.0.1-gcc-12.2.1-magic/bin/mpicc \
+       PAR_COMPILER_CXX=/usr/tce/packages/cray-mpich/cray-mpich-9.0.1-gcc-12.2.1-magic/bin/mpicxx \
+       PAR_INCLUDE=-I/usr/tce/packages/cray-mpich/cray-mpich-9.0.1-gcc-12.2.1-magic/include \
+       ./$build_visit_script --group ${dest_group} --required --optional \
+       --mesagl --parallel --cleanup \
+       --qwt --no-gdal --no-uintah --no-visit --makeflags -j24 \
+       --thirdparty-path ${dest_dir}
 elif [ "$crossroads" = true ]; then
    env C_COMPILER=gcc \
        CXX_COMPILER=g++ \
@@ -321,13 +331,19 @@ elif [ "$crossroads" = true ]; then
        --meson --ninja --xcb --xkbcommon --qwt --parallel \
        --no-visit --makeflags -j16 --thirdparty-path ${dest_dir}
 elif [ "$tuolumne" = true ]; then
+   ml +gcc/10.3.1-magic
+   ml +cray-mpich
    env CC=/usr/tce/packages/gcc/gcc-10.3.1-magic/bin/gcc \
        CXX=/usr/tce/packages/gcc/gcc-10.3.1-magic/bin/g++ \
+       C_COMPILER=/usr/tce/packages/gcc/gcc-10.3.1-magic/bin/gcc \
+       CXX_COMPILER=/usr/tce/packages/gcc/gcc-10.3.1-magic/bin/g++ \
        PAR_COMPILER=/usr/tce/packages/cray-mpich/cray-mpich-9.0.1-gcc-10.3.1-magic/bin/mpicc \
        PAR_COMPILER_CXX=/usr/tce/packages/cray-mpich/cray-mpich-9.0.1-gcc-10.3.1-magic/bin/mpic++ \
        PKG_CONFIG_PATH=/opt/cray/libfabric/2.1/lib64/pkgconfig:$PKG_CONFIG_PATH \
-       ./$build_visit_script --group ${dest_group} --required --optional --anari --mesagl --parallel \
-       --qwt --no-uintah --no-visit --makeflags -j24 --thirdparty-path ${dest_dir}
+       ./$build_visit_script --group ${dest_group} --required --optional \
+       --anari --mesagl --parallel --cleanup \
+       --qwt --no-uintah --no-visit --makeflags -j24 \
+       --thirdparty-path ${dest_dir}
 else
    echo "case for $machine_name not implemented. Bailing out."
    exit

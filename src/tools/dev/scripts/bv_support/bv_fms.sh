@@ -74,6 +74,37 @@ function bv_fms_ensure
     fi
 }
 
+function apply_fms_0_2_patch
+{
+    info "Patching FMS to disable building of examples"
+    patch -p0 << \EOF
+--- FMS-0.2/CMakeLists.txt.orig	2026-12-16 16:38:21.200956852 -0800
++++ FMS-0.2/CMakeLists.txt	2026-12-16 16:38:29.582828525 -0800
+@@ -85,7 +85,7 @@
+ add_subdirectory(src)
+
+ # Examples subdirectory
+-add_subdirectory(examples)
++#add_subdirectory(examples)
+
+ # Install fmsConfig.cmake
+ configure_file(
+EOF
+
+}
+
+function apply_fms_patch
+{
+    if [[ ${FMS_VERSION} == 0.2 ]] ; then
+        apply_fms_0_2_patch
+        if [[ $? != 0 ]] ; then
+            return 1
+        fi
+    fi
+
+    return 0
+}
+
 # *************************************************************************** #
 #                            Function 8, build_fms
 # *************************************************************************** #
@@ -88,6 +119,23 @@ function build_fms
         warn "Unable to prepare FMS build directory. Giving Up!"
         return 1
     fi
+
+    #
+    # Apply patches
+    #
+    apply_fms_patch
+    if [[ $? != 0 ]] ; then
+        if [[ $untarred_fms == 1 ]] ; then
+            warn "Giving up on FMS build because the patch failed."
+            return 1
+        else
+            warn "Patch failed, but continuing.  I believe that this script\n" \
+                 "tried to apply a patch to an existing directory that had\n" \
+                 "already been patched ... that is, the patch is\n" \
+                 "failing harmlessly on a second application."
+        fi
+    fi
+
 
     cd $FMS_BUILD_DIR || error "Can't cd to FMS source dir."
     mkdir build
@@ -106,11 +154,14 @@ function build_fms
         vopts="${vopts} -DCONDUIT_DIR=${VISITDIR}/conduit/${CONDUIT_VERSION}/${VISITARCH}"
     fi
 
+    vopts="${vopts} -DFMS_ENABLE_DEMO:BOOL=OFF"
+    vopts="${vopts} -DFMS_ENABLE_TESTS:BOOL=OFF"
+
     # fms needs to find mpi if hdf5 was built with mpi support
     if [[ "$PAR_COMPILER" != "" ]] ; then
         vopts="${vopts} -DENABLE_MPI:BOOL=ON"
-        vopts="${vopts} -DMPI_C_COMPILER:STRING=${PAR_COMPILER}"
-        vopts="${vopts} -DMPI_CXX_COMPILER:STRING=${PAR_COMPILER_CXX}"
+        vopts="${vopts} -DMPI_C_COMPILER:FILEPATH=${PAR_COMPILER}"
+        vopts="${vopts} -DMPI_CXX_COMPILER:FILEPATH=${PAR_COMPILER_CXX}"
     fi
 
     if [[ "$PAR_INCLUDE" != "" ]] ; then

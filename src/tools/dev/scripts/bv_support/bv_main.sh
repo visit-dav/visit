@@ -87,42 +87,43 @@ function get_version_digits()
 
 function check_minimum_compiler_version()
 {
-   if [[ "$CXX_COMPILER" == "g++" ]] ; then
-        VERSION=$(get_version_digits g++)
-        echo "g++ version $VERSION"
-        gccv=10.3
-        testvercomp $VERSION $gccv '<'
-        if [[ $? == 0 ]] ; then
-            echo "Need g++ version >= $gccv"
-            exit 1
+    if [[ "$CXX_COMPILER" != "" ]] ; then
+        VERSION=$(get_version_digits ${CXX_COMPILER})
+        if [[ "$CXX_COMPILER_BASENEME" == "g++" ]] ; then
+            echo "g++ version $VERSION"
+            testvercomp $VERSION 10.3 '<'
+            if [[ $? == 0 ]] ; then
+                echo "Need g++ version >= 10.3"
+                exit 1
+            fi
+        elif [[ "$OPSYS" == "Darwin"  &&  "$CXX_COMPILER_BASENME" == "clang++" ]] ; then
+            echo "apple clang version $VERSION"
+            testvercomp $VERSION 11.0 '<'
+            if [[ $? == 0 ]] ; then
+                echo "Need clang++ version >= 11.0"
+                exit 1
+            fi
+        elif [[ "$CXX_COMPILER_BASENAME" == "clang++" ]] ; then
+            echo "clang version $VERSION"
+            testvercomp $VERSION 14.0 '<'
+            if [[ $? == 0 ]] ; then
+                echo "Need clang++ version >= 14.0"
+                exit 1
+            fi
+        elif [[ "$CXX_COMPILER_BASENAME" == "icpc" ]] ; then
+            if [[ $VERSION == "" ]] ; then
+                VERSION=$(${CXX_COMPILER} -v 2>&1 | grep "icpc.orig version" | cut -d' ' -f3 )
+            fi
+            echo "icpc version $VERSION"
+            testvercomp $VERSION 2021.6.0 '<'
+            if [[ $? == 0 ]] ; then
+                echo "Need icpc version >= 2021.6.0"
+                exit 1
+            fi
         fi
-    elif [[ "$OPSYS" == "Darwin"  &&  "$CXX_COMPILER" == "clang++" ]] ; then 
-        VERSION=$(get_version_digits clang++)
-        echo "apple clang version $VERSION"
-        testvercomp $VERSION 11.0 '<'
-        if [[ $? == 0 ]] ; then
-            echo "Need clang++ version >= 11.0"
-            exit 1
-        fi
-    elif [[ "$CXX_COMPILER" == "clang++" ]] ; then 
-        VERSION=$(get_version_digits clang++)
-        echo "clang version $VERSION"
-        testvercomp $VERSION 14.0 '<'
-        if [[ $? == 0 ]] ; then
-            echo "Need clang++ version >= 14.0"
-            exit 1
-        fi
-    elif [[ "$CXX_COMPILER" == "icpc" ]] ; then 
-        VERSION=$(get_version_digits icpc)
-        if [[ $VERSION == "" ]] ; then
-            VERSION=$(icpc -v 2>&1 | grep "icpc.orig version" | cut -d' ' -f3 )
-        fi
-        echo "icpc version $VERSION"
-        testvercomp $VERSION 2021.6.0 '<'
-        if [[ $? == 0 ]] ; then
-            echo "Need icpc version >= 2021.6.0"
-            exit 1
-        fi
+    else
+        echo "CXX_COMPILER has not been specified"
+        exit 1
     fi
 }
 
@@ -358,15 +359,15 @@ function initialize_build_visit()
         # options for dealing with MACOSX_DEPLOYMENT_TARGET didn't
         # work See issue https://github.com/visit-dav/visit/issues/1506
 
-    VER_MAJOR=${VER%%.*}
+        VER_MAJOR=${VER%%.*}
 
-    # bash script educational note:
-    # The less than sign "<" is an arithmetic expression and
-    # as such one must use parenthesis (( .. )) and not square brackets.
-    # i.e. if (( ${VER_MAJOR} < 8 )) ; then
+        # bash script educational note:
+        # The less than sign "<" is an arithmetic expression and
+        # as such one must use parenthesis (( .. )) and not square brackets.
+        # i.e. if (( ${VER_MAJOR} < 8 )) ; then
 
-    # Square brackets are for conditionals only. To make it a
-    # conditional one must use "-lt"
+        # Square brackets are for conditionals only. To make it a
+        # conditional one must use "-lt"
         # i.e. if [[ ${VER_MAJOR} -lt 8 ]] ; then
         
         if [[ ${VER_MAJOR} -lt 18 ]] ; then
@@ -504,8 +505,9 @@ function initialize_build_visit()
     # the tmp value is useful for user feedback.
     if [[ $VISITARCH == "" ]] ; then
         export VISITARCHTMP=${ARCH}_${C_COMPILER}
-        if [[ "$CXX_COMPILER" == "g++" ]] ; then
-            VERSION=$(g++ -v 2>&1 | grep "gcc version" | cut -d' ' -f3 | cut -d'.' -f1-2)
+        CXX_COMPILER_BASENAME=$(basename ${CXX_COMPILER})
+        if [[ "$CXX_COMPILER_BASENAME" == "g++" ]] ; then
+            VERSION=$(${CXX_COMPILER} -v 2>&1 | grep "gcc version" | cut -d' ' -f3 | cut -d'.' -f1-2)
             VISITARCHTMP=${VISITARCHTMP}-${VERSION}
         fi
     else
@@ -570,11 +572,8 @@ function initialize_build_visit()
     LIST_TPS="no"
 
 
-    if [[ "$CXX_COMPILER" == "g++" ]] ; then
-        VERSION=$(g++ -v 2>&1 | grep "gcc version" | cut -d' ' -f3 | cut -d'.' -f1-1)
-        if [[ ${VERSION} -ge 4 ]] ; then
-            export USE_VISIBILITY_HIDDEN="yes"
-        fi
+    if [[ "$CXX_COMPILER_BASENAME" == "g++" ]] ; then
+        export USE_VISIBILITY_HIDDEN="yes"
     fi
 
 
@@ -1255,6 +1254,10 @@ function run_build_visit()
         CXX_OPT_FLAGS="${CXX_OPT_FLAGS} -g"
     fi
 
+
+    C_COMPILER_BASENAME=$(basename ${C_COMPILER})
+    CXX_COMPILER_BASENAME=$(basename ${CXX_COMPILER})
+
     check_minimum_compiler_version
 
     if [[ "$OPSYS" != "Darwin" && $DO_MESAGL == "no" && $DO_CONTEXT_CHECK != "no"  && $DO_DBIO_ONLY == "no" ]] ; then 
@@ -1353,9 +1356,9 @@ function run_build_visit()
         fi
     fi
 
+
     if [[ $VISITARCH == "" ]] ; then
-        C_COMPILER_BASENAME=$(basename ${C_COMPILER})
-        CXX_COMPILER_BASENAME=$(basename ${CXX_COMPILER})
+        info "constructing VISITARCH from compiler basenames"
         export VISITARCH=${ARCH}_${C_COMPILER_BASENAME}
         if [[ "$CXX_COMPILER_BASENAME" == "g++" ]] ; then
             VERSION=$(${CXX_COMPILER} -v 2>&1 | grep "gcc version" | cut -d' ' -f3 | cut -d'.' -f1-2)

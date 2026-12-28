@@ -244,8 +244,8 @@ function build_netcdf
 
     # netcdf needs to find mpi if hdf5 was built with mpi support
     if [[ x"$PAR_COMPILER" != x ]] ; then
-        cmake_opts="${cmake_opts} -DMPI_C_COMPILER:STRING=${PAR_COMPILER}"
-        cmake_opts="${cmake_opts} -DMPI_CXX_COMPILER:STRING=${PAR_COMPILER_CXX}"
+        cmake_opts="${cmake_opts} -DMPI_C_COMPILER:FILEPATH=${PAR_COMPILER}"
+        cmake_opts="${cmake_opts} -DMPI_CXX_COMPILER:FILEPATH=${PAR_COMPILER_CXX}"
     fi
 
     if [[ x"$PAR_INCLUDE" != x ]] ; then
