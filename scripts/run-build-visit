@@ -316,7 +316,7 @@ elif [ "$rzvernal" = true ]; then
        PAR_COMPILER_CXX=/usr/tce/packages/cray-mpich/cray-mpich-9.0.1-gcc-12.2.1-magic/bin/mpicxx \
        PAR_INCLUDE=-I/usr/tce/packages/cray-mpich/cray-mpich-9.0.1-gcc-12.2.1-magic/include \
        ./$build_visit_script --group ${dest_group} --required --optional \
-       --mesagl --parallel --cleanup \
+       --anari --mesagl --parallel --cleanup \
        --qwt --no-gdal --no-uintah --no-visit --makeflags -j24 \
        --thirdparty-path ${dest_dir}
 elif [ "$crossroads" = true ]; then
