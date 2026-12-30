@@ -51,7 +51,9 @@
                     {"category":"queries","file":"flatten.py"},
                     {"category":"queries","file":"IntegralCurveInfo.py"},
                     {"category":"rendering","file":"compositing.py"},
+                    {"category":"rendering","file":"ospray.py","cases":["ospray_domain_boundaries_00"]},
                     {"category":"rendering","file":"volume_rect_multiDomain.py","cases":["volume_23","volume_24"]},
+                    {"category":"rendering","file":"volume_rect_singleDomain.py","cases":["volume_15","volume_16"]},
                     {"category":"rendering","file":"volume_ucd_multiDomain.py","cases":["volume_33","volume_34"]},
 
                     {"category":"session","file":"legendproperties.py","cases":["legendproperties00","legendproperties01"]},
@@ -147,6 +149,7 @@
                     {"category":"hybrid","file":"selections_pp.py"},
                     {"category":"operators","file":"transform.py","cases":["ops_transform05"]},
                     {"category":"plots","file":"label.py","cases":["label_8_06","label_8_07"]},
+                    {"category":"plots","file":"volumePlot.py","cases":["volumeSampling_01"]},
                     {"category":"queries","file":"flatten.py"},
                     {"category":"queries","file":"IntegralCurveInfo.py"},
                     {"category":"rendering","file":"line3d.py","cases":["line3d07","line3d08","line3d09","line3d10","line3d11","line3d12"]},
